@@ -226,5 +226,5 @@ class BloccoServizio : Service() {
 
 /** All'accensione del telefono si riavvia il servizio della schermata di blocco. */
 class Avvio : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, intent: Intent) { BloccoServizio.avviaSeAttivo(ctx) }
+    override fun onReceive(ctx: Context, intent: Intent) { BloccoServizio.avviaSeAttivo(ctx); Continuita.avvia(ctx) }
 }

@@ -100,6 +100,7 @@ class Home : ComponentActivity() {
         barre()
         ControlloAggiornamenti.pianifica(this)
         BloccoServizio.avviaSeAttivo(this)
+        Continuita.avvia(this)
         setContent { SchermataHome() }
     }
 
@@ -189,6 +190,17 @@ fun SchermataHome() {
             }
             // Puntini delle pagine, Cerca e Dock: sempre allo stesso posto (anche in modifica)
             Puntini(pagine, pagineApp + 1)
+            // Continuità: l'ultima pagina arrivata dal PC, da continuare qui
+            val dalPc = remember(versione, pagine.currentPage) { Continuita.ultimaDalPc(ctx) }
+            if (dalPc != null && !modifica) {
+                Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
+                    Text("Dal PC: ${dalPc.first.ifBlank { dalPc.second }}", maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = stile.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (Tema.chiaro) Tema.testo else Color.White),
+                        modifier = Modifier.padding(horizontal = 40.dp).vetro(16.dp, tinta = Tema.superficie)
+                            .clickable { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(dalPc.second)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                            .padding(horizontal = 16.dp, vertical = 7.dp))
+                }
+            }
             // «Cerca»; in modifica al suo posto «Fine» (niente si sposta)
             Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                 Row(

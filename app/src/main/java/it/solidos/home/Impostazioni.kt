@@ -417,6 +417,14 @@ private fun PaginaDispositivi() {
             Bottone("Accedi") { inSottofondo { id.accedi(email, password); collegato = true } }
         } else {
             Profilo {}
+            var continuita by remember { mutableStateOf(Continuita.attiva(ctx)) }
+            Gruppo(listOf(Voce("Continuità con il PC", "M3 5h13v9H3z M1 17h17 M18 9h4v11h-4z", interruttore = continuita) {
+                continuita = !continuita
+                if (continuita) (ctx as? ComponentActivity)?.requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE, "android.permission.POST_NOTIFICATIONS"), 2)
+                Continuita.imposta(ctx, continuita)
+            }))
+            Text("Le pagine che condividi con «Continua sul PC» si aprono sul PC; quello che il PC ti manda compare qui; il PC ti dice quando il telefono squilla e dai Contatti del PC puoi chiamare con il telefono.",
+                style = testo.copy(fontSize = 13.sp, color = Imp.testo2), modifier = Modifier.padding(start = 4.dp))
             Text("DISPOSITIVI", style = testo.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Imp.testo2, letterSpacing = 0.5.sp), modifier = Modifier.padding(start = 4.dp, top = 8.dp))
             Gruppo(dispositivi.map { d ->
                 val questo = d.optString("id") == id.dispositivo

@@ -14,6 +14,8 @@
     <!-- Widget del calendario (prossimo impegno) e Wallet (NFC) -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.NFC" />
+    <!-- Continuità con il PC: il PC sa quando il telefono squilla -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
 
     <!-- La Libreria app vede le app che si possono aprire -->
@@ -95,6 +97,28 @@
             android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Schermata di blocco personalizzata" />
         </service>
+
+        <service
+            android:name=".ContinuitaServizio"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Continuita con il PC del Solid ID" />
+        </service>
+
+        <!-- Condividi › Continua sul PC -->
+        <activity
+            android:name=".ContinuaSulPc"
+            android:exported="true"
+            android:label="Continua sul PC"
+            android:icon="@drawable/icona_impostazioni"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
 
         <receiver android:name=".Avvio" android:exported="true">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
