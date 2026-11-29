@@ -1,85 +1,136 @@
 package it.solidos.home
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.AlarmClock
+import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 
-/** Un'app che si può aprire dalla Home. */
+/** Un'app che si può aprire dalla Home. «icona»: la nostra (classica) se l'app ha un ruolo noto. */
 data class AppTelefono(
     val pacchetto: String,
     val attivita: String,
     val nome: String,
     val icona: ImageBitmap,
     val categoria: Int,
-)
+    val nostra: Int = 0,          // risorsa dell'icona di SolidOS (0 = quella dell'app)
+) {
+    val chiave get() = "$pacchetto/$attivita"
+}
 
 /** Le app installate e le preferenze della Home (quali app, in che ordine). */
 class Archivio(private val ctx: Context) {
     private val pref = ctx.getSharedPreferences("home", Context.MODE_PRIVATE)
+    private val pm = ctx.packageManager
+
+    /** Le app che fanno un lavoro preciso hanno l'icona di SolidOS, come sul telefono Linux. */
+    private val ruoli: Map<String, Pair<Int, String>> by lazy {
+        val m = mutableMapOf<String, Pair<Int, String>>()
+        fun ruolo(i: Intent, icona: Int, nome: String) { predefinita(i)?.let { if (it !in m) m[it] = icona to nome } }
+        ruolo(Intent(Intent.ACTION_DIAL), R.drawable.icona_telefono, "Telefono")
+        ruolo(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")), R.drawable.icona_messaggi, "Messaggi")
+        ruolo(Intent(MediaStore.ACTION_IMAGE_CAPTURE), R.drawable.icona_fotocamera, "Fotocamera")
+        ruolo(Intent(Intent.ACTION_VIEW, Uri.parse("https://solidos.it")), R.drawable.icona_web, "Web")
+        ruolo(Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI), R.drawable.icona_contatti, "Contatti")
+        ruolo(Intent(Intent.ACTION_VIEW, Uri.parse("content://com.android.calendar/time/0")), R.drawable.icona_calendario, "Calendario")
+        ruolo(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")), R.drawable.icona_mail, "Mail")
+        ruolo(Intent(Intent.ACTION_VIEW, Uri.parse("geo:41.9,12.5")), R.drawable.icona_mappe, "Mappe")
+        ruolo(Intent(AlarmClock.ACTION_SHOW_ALARMS), R.drawable.icona_orologio, "Orologio")
+        ruolo(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR), R.drawable.icona_calcolatrice, "Calcolatrice")
+        ruolo(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC), R.drawable.icona_musica, "Musica")
+        ruolo(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY), R.drawable.icona_foto, "Foto")
+        ruolo(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("content://media/external/images/media/1"), "image/*"), R.drawable.icona_foto, "Foto")
+        // per nome del pacchetto
+        listOf("com.google.android.documentsui" to (R.drawable.icona_file to "File"), "com.android.documentsui" to (R.drawable.icona_file to "File"),
+            "com.android.vending" to (R.drawable.icona_store to "Store"), "org.fdroid.fdroid" to (R.drawable.icona_store to "Store"),
+            "com.google.android.keep" to (R.drawable.icona_note to "Note"), "com.google.android.apps.recorder" to (R.drawable.icona_registratore to "Registratore"))
+            .forEach { (p, v) -> if (p !in m) m[p] = v }
+        m
+    }
 
     fun tutte(): List<AppTelefono> {
-        val pm = ctx.packageManager
         val intento = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        return pm.queryIntentActivities(intento, 0)
-            .filter { it.activityInfo.packageName != ctx.packageName }
+        val app = pm.queryIntentActivities(intento, 0)
+            // la Home stessa no; il Wallet di SolidOS sì
+            .filter { it.activityInfo.packageName != ctx.packageName || it.activityInfo.name != Home::class.java.name }
             .map {
+                val r = if (it.activityInfo.name == Wallet::class.java.name) R.drawable.icona_wallet to "Wallet" else ruoli[it.activityInfo.packageName]
                 AppTelefono(
                     pacchetto = it.activityInfo.packageName,
                     attivita = it.activityInfo.name,
-                    nome = it.loadLabel(pm).toString(),
+                    nome = r?.second ?: it.loadLabel(pm).toString(),
                     icona = it.loadIcon(pm).toBitmap(144, 144).asImageBitmap(),
                     categoria = it.activityInfo.applicationInfo.category,
+                    nostra = r?.first ?: 0,
                 )
             }
-            .sortedBy { it.nome.lowercase() }
+        return (app + impostazioni()).sortedBy { it.nome.lowercase() }
     }
 
-    /** L'app predefinita per un'azione (Telefono, Messaggi, Fotocamera, Browser). */
+    /** Le Impostazioni di SolidOS (un'attività di questa app). */
+    private fun impostazioni() = AppTelefono(ctx.packageName, Impostazioni::class.java.name, "Impostazioni",
+        android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap(), ApplicationInfo.CATEGORY_UNDEFINED, R.drawable.icona_impostazioni)
+
     private fun predefinita(intento: Intent): String? =
-        ctx.packageManager.resolveActivity(intento, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
-            ?.takeIf { it != "android" }
+        pm.resolveActivity(intento, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName?.takeIf { it != "android" }
 
     fun dock(tutte: List<AppTelefono>): List<AppTelefono> {
         val pacchetti = listOfNotNull(
             predefinita(Intent(Intent.ACTION_DIAL)),
             predefinita(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:"))),
-            predefinita(Intent(MediaStore.ACTION_IMAGE_CAPTURE)),
             predefinita(Intent(Intent.ACTION_VIEW, Uri.parse("https://solidos.it"))),
+            predefinita(Intent(MediaStore.ACTION_IMAGE_CAPTURE)),
         )
         return pacchetti.mapNotNull { p -> tutte.firstOrNull { it.pacchetto == p } }.distinctBy { it.pacchetto }
     }
 
-    /** Le app sulla Home: quelle scelte (tenendo premuto), altrimenti le prime utili. */
+    /** Le app sulla Home, nell'ordine scelto (le nuove in fondo); quelle tolte restano nella Libreria. */
     fun home(tutte: List<AppTelefono>, dock: List<AppTelefono>): List<AppTelefono> {
-        val scelte = pref.getString("home", null)?.split(",")?.filter { it.isNotBlank() }
-        if (scelte != null) return scelte.mapNotNull { p -> tutte.firstOrNull { it.pacchetto == p } }
-        val nelDock = dock.map { it.pacchetto }.toSet()
-        return tutte.filter { it.pacchetto !in nelDock }.take(12)
+        val nelDock = dock.map { it.chiave }.toSet()
+        val ordine = pref.getString("ordine", null)?.split(",")?.filter { it.isNotBlank() }
+        val tolte = pref.getString("tolte", "")!!.split(",").filter { it.isNotBlank() }.toSet()
+        // le Impostazioni di Android restano nella Libreria: sulla Home ci sono quelle di SolidOS
+        val disponibili = tutte.filter { it.chiave !in nelDock && it.chiave !in tolte && it.pacchetto != "com.android.settings" }
+        if (ordine == null) {
+            // prima volta: prima le app con l'icona di SolidOS, poi le altre
+            return disponibili.sortedBy { if (it.nostra != 0) 0 else 1 }
+        }
+        val perChiave = disponibili.associateBy { it.chiave }
+        return ordine.mapNotNull { perChiave[it] } + disponibili.filter { it.chiave !in ordine }
     }
 
-    fun salvaHome(app: List<AppTelefono>) {
-        pref.edit().putString("home", app.joinToString(",") { it.pacchetto }).apply()
+    fun salvaOrdine(app: List<AppTelefono>) { pref.edit().putString("ordine", app.joinToString(",") { it.chiave }).apply() }
+
+    fun togliDallaHome(a: AppTelefono) {
+        val tolte = pref.getString("tolte", "")!!.split(",").filter { it.isNotBlank() }.toMutableSet()
+        tolte += a.chiave
+        pref.edit().putString("tolte", tolte.joinToString(",")).apply()
+    }
+
+    fun rimettiNellaHome(a: AppTelefono) {
+        val tolte = pref.getString("tolte", "")!!.split(",").filter { it.isNotBlank() && it != a.chiave }
+        pref.edit().putString("tolte", tolte.joinToString(",")).apply()
     }
 
     fun apri(app: AppTelefono) {
         val intento = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            .setClassName(app.pacchetto, app.attivita)
+            .setComponent(ComponentName(app.pacchetto, app.attivita))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-        ctx.startActivity(intento)
+        runCatching { ctx.startActivity(intento) }
     }
 
     fun info(app: AppTelefono) {
-        ctx.startActivity(
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.pacchetto}"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        runCatching {
+            ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.pacchetto}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
     }
 
     companion object {

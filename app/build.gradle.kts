@@ -17,6 +17,9 @@ android {
         targetSdk = 35
         versionCode = numeroVersione
         versionName = System.getenv("SOLIDOS_NOME_VERSIONE") ?: "sviluppo"
+        // Solid ID (Supabase): indirizzo e chiave PUBBLICA, gli stessi del PC e del telefono Linux
+        buildConfigField("String", "SOLIDID_URL", "\"https://pflgerwytzmergcwlxjc.supabase.co\"")
+        buildConfigField("String", "SOLIDID_CHIAVE", "\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBmbGdlcnd5dHptZXJnY3dseGpjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0OTY0ODksImV4cCI6MjExMDA3MjQ4OX0.ci_5UHElAFMh9pskCTfu0vawwmqHG3MJLxcMZP2qAJw\"")
         buildConfigField("String", "AGGIORNAMENTI", "\"https://github.com/Paki7235/SolidOS-Android/releases/latest/download/versione.json\"")
     }
 
@@ -58,4 +61,5 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("com.google.zxing:core:3.5.3")       // codici a barre e QR del Wallet
 }

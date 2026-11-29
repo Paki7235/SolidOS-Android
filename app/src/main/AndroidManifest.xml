@@ -6,6 +6,15 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+    <!-- Schermata di blocco di SolidOS: servizio sempre pronto, sopra al blocco di Android -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Widget del calendario (prossimo impegno) e Wallet (NFC) -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
 
     <!-- La Libreria app vede le app che si possono aprire -->
     <queries>
@@ -46,5 +55,49 @@
             android:theme="@style/Tema.SolidOS" />
 
         <receiver android:name=".EsitoInstallazione" android:exported="false" />
+
+        <!-- Impostazioni di SolidOS: hanno la loro icona nella Home -->
+        <activity
+            android:name=".Impostazioni"
+            android:exported="true"
+            android:label="Impostazioni"
+            android:icon="@drawable/icona_impostazioni"
+            android:taskAffinity="it.solidos.impostazioni"
+            android:theme="@style/Tema.SolidOS" />
+
+        <!-- Wallet: tessere, biglietti e pagamenti contactless -->
+        <activity
+            android:name=".Wallet"
+            android:exported="true"
+            android:label="Wallet"
+            android:icon="@drawable/icona_wallet"
+            android:taskAffinity="it.solidos.wallet"
+            android:theme="@style/Tema.SolidOS">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".BloccoActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Tema.SolidOS" />
+
+        <service
+            android:name=".BloccoServizio"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Schermata di blocco personalizzata" />
+        </service>
+
+        <receiver android:name=".Avvio" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
+        </receiver>
     </application>
 </manifest>
