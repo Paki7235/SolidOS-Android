@@ -16,6 +16,13 @@
     <uses-permission android:name="android.permission.NFC" />
     <!-- Continuità con il PC: il PC sa quando il telefono squilla -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- Sincronia del Solid ID: contatti e calendari con il PC e gli altri telefoni -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.WRITE_CONTACTS" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
+    <uses-permission android:name="android.permission.WRITE_SYNC_SETTINGS" />
+    <uses-permission android:name="android.permission.READ_SYNC_STATS" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
 
     <!-- La Libreria app vede le app che si possono aprire -->
@@ -67,6 +74,33 @@
             android:taskAffinity="it.solidos.impostazioni"
             android:theme="@style/Tema.SolidOS" />
 
+        <!-- Promemoria e Note di SolidOS, sincronizzati con il Solid ID -->
+        <activity
+            android:name=".Promemoria"
+            android:exported="true"
+            android:label="Promemoria"
+            android:icon="@drawable/icona_promemoria"
+            android:taskAffinity="it.solidos.promemoria"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Tema.SolidOS">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".Note"
+            android:exported="true"
+            android:label="Note"
+            android:icon="@drawable/icona_note"
+            android:taskAffinity="it.solidos.note"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Tema.SolidOS">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <!-- Wallet: tessere, biglietti e pagamenti contactless -->
         <activity
             android:name=".Wallet"
@@ -123,5 +157,19 @@
         <receiver android:name=".Avvio" android:exported="true">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
         </receiver>
+        <!-- Il Solid ID come account di Android, con contatti e calendari sincronizzati -->
+        <service android:name=".AutenticatoreServizio" android:exported="true">
+            <intent-filter><action android:name="android.accounts.AccountAuthenticator" /></intent-filter>
+            <meta-data android:name="android.accounts.AccountAuthenticator" android:resource="@xml/autenticatore" />
+        </service>
+        <service android:name=".SincroniaServizio" android:exported="true">
+            <intent-filter><action android:name="android.content.SyncAdapter" /></intent-filter>
+            <meta-data android:name="android.content.SyncAdapter" android:resource="@xml/sincronia_contatti" />
+            <meta-data android:name="android.provider.CONTACTS_STRUCTURE" android:resource="@xml/contatti" />
+        </service>
+        <service android:name=".SincroniaCalendarioServizio" android:exported="true">
+            <intent-filter><action android:name="android.content.SyncAdapter" /></intent-filter>
+            <meta-data android:name="android.content.SyncAdapter" android:resource="@xml/sincronia_calendario" />
+        </service>
     </application>
 </manifest>

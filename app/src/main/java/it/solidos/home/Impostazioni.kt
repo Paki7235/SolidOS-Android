@@ -414,7 +414,7 @@ private fun PaginaDispositivi() {
                 style = testo.copy(fontSize = 14.sp, color = Imp.testo2))
             Campo(email, "Email") { email = it }
             Campo(password, "Password", nascosto = true) { password = it }
-            Bottone("Accedi") { inSottofondo { id.accedi(email, password); collegato = true } }
+            Bottone("Accedi") { inSottofondo { id.accedi(email, password); Sincronia.creaAccount(ctx, id.email); collegato = true } }
         } else {
             Profilo {}
             var continuita by remember { mutableStateOf(Continuita.attiva(ctx)) }
@@ -425,6 +425,17 @@ private fun PaginaDispositivi() {
             }))
             Text("Le pagine che condividi con «Continua sul PC» si aprono sul PC; quello che il PC ti manda compare qui; il PC ti dice quando il telefono squilla e dai Contatti del PC puoi chiamare con il telefono.",
                 style = testo.copy(fontSize = 13.sp, color = Imp.testo2), modifier = Modifier.padding(start = 4.dp))
+            var statoSinc by remember { mutableStateOf(Sincronia.stato(ctx)) }
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                if (Sincronia.account(ctx) == null) Sincronia.creaAccount(ctx, id.email)
+                (ctx as? ComponentActivity)?.requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS, Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR), 3)
+            }
+            Gruppo(listOf(Voce("Sincronizza ora", "M4 12a8 8 0 0 1 14-5 M20 4v4h-4 M20 12a8 8 0 0 1-14 5 M4 20v-4h4", statoSinc) {
+                statoSinc = "In corso…"
+                inSottofondo { statoSinc = Sincronia.sincronizza(ctx).let { "Fatto: " + it.lowercase() } }
+            }))
+            Text("Contatti e calendari del Solid ID sono nelle app Contatti e Calendario (account «Solid ID»); promemoria e note nelle app Promemoria e Note. Passano da soli tra questo telefono, il PC e gli altri dispositivi.",
+                style = testo.copy(fontSize = 13.sp, color = Imp.testo2), modifier = Modifier.padding(start = 4.dp))
             Text("DISPOSITIVI", style = testo.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Imp.testo2, letterSpacing = 0.5.sp), modifier = Modifier.padding(start = 4.dp, top = 8.dp))
             Gruppo(dispositivi.map { d ->
                 val questo = d.optString("id") == id.dispositivo
@@ -433,7 +444,7 @@ private fun PaginaDispositivi() {
             })
             Text("Tocca un dispositivo per toglierlo dal Solid ID.", style = testo.copy(fontSize = 13.sp, color = Imp.testo2), modifier = Modifier.padding(start = 4.dp))
             Spacer(Modifier.height(8.dp))
-            Bottone("Esci dal Solid ID", pieno = false, rosso = true) { id.esci(); collegato = false; dispositivi = emptyList() }
+            Bottone("Esci dal Solid ID", pieno = false, rosso = true) { Sincronia.togliAccount(ctx); id.esci(); collegato = false; dispositivi = emptyList() }
         }
         if (messaggio.isNotBlank()) Text(messaggio, style = testo.copy(fontSize = 14.sp, color = Tema.rosso))
     }

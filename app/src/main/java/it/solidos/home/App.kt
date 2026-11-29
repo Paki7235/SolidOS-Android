@@ -56,13 +56,17 @@ class Archivio(private val ctx: Context) {
         m
     }
 
+    /** Le app di SolidOS dentro questa app, con la loro icona. */
+    private val nostre = mapOf(Wallet::class.java.name to (R.drawable.icona_wallet to "Wallet"),
+        Promemoria::class.java.name to (R.drawable.icona_promemoria to "Promemoria"), Note::class.java.name to (R.drawable.icona_note to "Note"))
+
     fun tutte(): List<AppTelefono> {
         val intento = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val app = pm.queryIntentActivities(intento, 0)
             // la Home stessa no; il Wallet di SolidOS sì
             .filter { it.activityInfo.packageName != ctx.packageName || it.activityInfo.name != Home::class.java.name }
             .map {
-                val r = if (it.activityInfo.name == Wallet::class.java.name) R.drawable.icona_wallet to "Wallet" else ruoli[it.activityInfo.packageName]
+                val r = nostre[it.activityInfo.name] ?: ruoli[it.activityInfo.packageName]
                 AppTelefono(
                     pacchetto = it.activityInfo.packageName,
                     attivita = it.activityInfo.name,
