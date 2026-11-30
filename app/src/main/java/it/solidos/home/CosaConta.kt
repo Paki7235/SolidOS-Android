@@ -112,7 +112,7 @@ fun WidgetMeteo(modifier: Modifier) {
     var giro by remember { mutableIntStateOf(0) }
     LaunchedEffect(giro) { dati = withContext(Dispatchers.IO) { Meteo.leggi(ctx) } }
     val d = dati
-    Column(modifier.height(156.dp).clip(RoundedCornerShape(26.dp)).background(Brush.verticalGradient(if (d?.giorno != false) listOf(Color(0xFF4FA8FF), Color(0xFF1766E8)) else listOf(Color(0xFF2B3A67), Color(0xFF0E1530))))
+    Column(modifier.height(ALTEZZA_WIDGET).clip(RoundedCornerShape(26.dp)).background(Brush.verticalGradient(if (d?.giorno != false) listOf(Color(0xFF4FA8FF), Color(0xFF1766E8)) else listOf(Color(0xFF2B3A67), Color(0xFF0E1530))))
         .clickable {
             if (Meteo.posizione(ctx) == null) (ctx as? ComponentActivity)?.requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 7)
             giro++
@@ -123,7 +123,7 @@ fun WidgetMeteo(modifier: Modifier) {
             Text("Tocca per vedere il tempo di dove sei", style = st.copy(fontSize = 13.sp, color = bianco.copy(alpha = 0.85f)))
         } else {
             Text(d.luogo.ifBlank { "Qui" }, style = st.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
-            Text("${d.gradi}°", style = st.copy(fontSize = 44.sp, fontWeight = FontWeight.Light))
+            Text("${d.gradi}°", style = st.copy(fontSize = if (ALTEZZA_WIDGET < 150.dp) 36.sp else 44.sp, fontWeight = FontWeight.Light, lineHeight = if (ALTEZZA_WIDGET < 150.dp) 38.sp else 48.sp))
             Spacer(Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically) { Simbolo(Meteo.simbolo(d.codice, d.giorno), Color(0xFFFFD60A), 15, 2f); Text(" " + Meteo.descrizione(d.codice), style = st.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)) }
             Text("Max ${d.max}° Min ${d.min}°", style = st.copy(fontSize = 12.sp, color = bianco.copy(alpha = 0.85f)))

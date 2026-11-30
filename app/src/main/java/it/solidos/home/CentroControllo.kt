@@ -87,7 +87,7 @@ class CentroControllo : ComponentActivity() {
         val t = android.graphics.Color.TRANSPARENT
         enableEdgeToEdge(SystemBarStyle.dark(t), SystemBarStyle.dark(t))
         StatoIsola.inAlto = true
-        setContent { SchermataCentro { finish(); overridePendingTransition(0, android.R.anim.fade_out) } }
+        setContent { ToccoSolidOS { SchermataCentro { finish(); overridePendingTransition(0, android.R.anim.fade_out) } } }
     }
     override fun onResume() { super.onResume(); StatoIsola.inAlto = true; nascondiBarraSistema(this) }
     override fun onPause() { super.onPause(); StatoIsola.inAlto = false }
@@ -177,7 +177,7 @@ private fun SchermataCentro(chiudi: () -> Unit) {
     val scala by animateFloatAsState(if (entra) 1f else 0.92f, spring(dampingRatio = 0.7f, stiffness = 400f), label = "cc")
     var trascina by remember { mutableFloatStateOf(0f) }
 
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xF2101B3A), Color(0xF20A1024)))).pointerInput(Unit) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFA101B3A), Color(0xFA0A1024)))).pointerInput(Unit) {
         detectVerticalDragGestures(onDragEnd = { if (trascina < -120f) chiudi(); trascina = 0f }) { _, y -> trascina += y }
     }.clickable(indication = null, interactionSource = null) { chiudi() }) {
         Column(Modifier.fillMaxSize().graphicsLayer { scaleX = scala; scaleY = scala; alpha = (scala - 0.9f) * 10f; translationY = trascina.coerceAtMost(0f) }) {
@@ -327,10 +327,10 @@ private fun livelloBatteria(ctx: Context) = "${ctx.getSystemService(BatteryManag
 open class AttivitaSolidOS : ComponentActivity() {
     override fun onResume() { super.onResume(); nascondiBarraSistema(this); StatoIsola.inAlto = true }
     override fun onPause() { super.onPause(); StatoIsola.inAlto = false }
-    fun conBarra(sfondo: () -> Color = { Tema.sfondo }, testo: () -> Color = { Tema.testo }, contenuto: @Composable () -> Unit) = setContent {
+    fun conBarra(sfondo: () -> Color = { Tema.sfondo }, testo: () -> Color = { Tema.testo }, contenuto: @Composable () -> Unit) = setContent { ToccoSolidOS {
         Column(Modifier.fillMaxSize().background(sfondo())) {
             BarraStato(testo())
             Box(Modifier.weight(1f).fillMaxWidth()) { contenuto() }
         }
-    }
+    } }
 }

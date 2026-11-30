@@ -192,7 +192,7 @@ class Aggiornamenti : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // barre di sistema trasparenti con le icone chiare (sfondo scuro)
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
-        setContent { SchermataAggiornamenti() }
+        setContent { ToccoSolidOS { SchermataAggiornamenti() } }
     }
 }
 

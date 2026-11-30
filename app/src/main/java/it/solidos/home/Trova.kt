@@ -262,7 +262,7 @@ class Smarrito : ComponentActivity() {
         else @Suppress("DEPRECATION") window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val soloSuono = intent.getBooleanExtra("suona", false) && !Trova.smarrito(this)
-        setContent {
+        setContent { ToccoSolidOS {
             val st = TextStyle(fontFamily = Tema.font, color = Color.White)
             var password by remember { mutableStateOf("") }
             var errore by remember { mutableStateOf("") }
@@ -307,7 +307,7 @@ class Smarrito : ComponentActivity() {
                         }.padding(horizontal = 46.dp, vertical = 13.dp))
                 }
             }
-        }
+        } }
     }
     // in modalità smarrito torna davanti se qualcuno prova ad andare via
     override fun onStop() { super.onStop(); if (Trova.smarrito(this)) Handler(Looper.getMainLooper()).postDelayed({ Trova.mostraSmarrito(this) }, 400) }

@@ -210,7 +210,7 @@ class VicinaActivity : ComponentActivity() {
             Intent.ACTION_SEND_MULTIPLE -> (if (android.os.Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java) else @Suppress("DEPRECATION") intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM))
                 ?.forEach { file += it to Raccoglitore.nome(this, it) }
         }
-        setContent { SchermataVicina(file) { finish() } }
+        setContent { ToccoSolidOS { SchermataVicina(file) { finish() } } }
     }
 }
 

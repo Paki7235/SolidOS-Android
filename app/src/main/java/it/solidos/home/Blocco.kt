@@ -86,7 +86,7 @@ class BloccoActivity : ComponentActivity() {
         else @Suppress("DEPRECATION") window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         nascondiBarraSistema(this)
-        setContent { SchermataBlocco(anteprima = false, sblocca = { entra() }, scorciatoia = { usa(it) }) }
+        setContent { ToccoSolidOS { SchermataBlocco(anteprima = false, sblocca = { entra() }, scorciatoia = { usa(it) }) } }
     }
 
     override fun onResume() { super.onResume(); StatoIsola.inAlto = true; nascondiBarraSistema(this) }
@@ -98,7 +98,7 @@ class BloccoActivity : ComponentActivity() {
             kg.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
                 override fun onDismissSucceeded() { finish() }
             })
-        } else finish()
+        } else { SuoniSistema.sblocco(this); finish() }
     }
 
     private fun usa(cosa: String) {

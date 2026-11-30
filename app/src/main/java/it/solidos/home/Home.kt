@@ -106,7 +106,7 @@ class Home : ComponentActivity() {
         BloccoServizio.avviaSeAttivo(this)
         IsolaServizio.avvia(this)
         Continuita.avvia(this)
-        setContent { SchermataHome() }
+        setContent { ToccoSolidOS { SchermataHome() } }
     }
 
     // Android 10+ lascia leggere gli appunti solo all'app davanti: la Home li prende qui
@@ -141,9 +141,11 @@ private val etichetta get() = TextStyle(fontFamily = Tema.font, fontSize = 12.sp
     shadow = if (Tema.chiaro) null else Shadow(Color(0x66000000), Offset(0f, 1f), 3f))
 
 private const val COLONNE = 4
-private const val RIGHE_PRIMA = 4     // la prima pagina ha i widget in alto
-private const val RIGHE = 6
-private val ALTEZZA_CELLA = 96.dp
+// righe e altezze si adattano allo schermo (sul P10 Lite, 1920 punti, ce ne stanno meno)
+private var RIGHE_PRIMA = 4     // la prima pagina ha i widget in alto
+private var RIGHE = 6
+private var ALTEZZA_CELLA = 96.dp
+var ALTEZZA_WIDGET = 156.dp
 private val LATO_ICONA = 60.dp
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -168,6 +170,15 @@ fun SchermataHome() {
         onDispose { ctx.unregisterReceiver(ricevitore) }
     }
     // pagine: la prima con i widget, poi 24 app per pagina, in fondo la Libreria
+    run {
+        val alto = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+        val spazio = alto - 50 - 170                       // barra di stato in alto; puntini, Cerca e Dock in basso
+        ALTEZZA_CELLA = if (alto < 720) 86.dp else 96.dp
+        ALTEZZA_WIDGET = if (alto < 720) 128.dp else 156.dp
+        val cella = ALTEZZA_CELLA.value.toInt()
+        RIGHE = ((spazio - 10) / cella).coerceIn(3, 6)
+        RIGHE_PRIMA = ((spazio - ALTEZZA_WIDGET.value.toInt() - 24) / cella).coerceIn(2, 4)
+    }
     val perPagina = { p: Int -> if (p == 0) COLONNE * RIGHE_PRIMA else COLONNE * RIGHE }
     val pagineApp = 1 + maxOf(0, (home.size - COLONNE * RIGHE_PRIMA + COLONNE * RIGHE - 1) / (COLONNE * RIGHE))
     val pagine = rememberPagerState(initialPage = 1) { pagineApp + 2 }
@@ -211,7 +222,7 @@ fun SchermataHome() {
             // su «Cosa conta» il cielo si scalda dall'alto, dietro anche alla barra di stato (come nel video)
             Column(Modifier.fillMaxSize().then(if (q == 0) Modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(
                 0f to Color(0x80FFB4C8), 0.12f to Color(0x40C58BFF), 0.3f to Color.Transparent)) else Modifier)) {
-                BarraStato(if (Tema.chiaro) Color(0xFF141414) else Color.White)
+                Spacer(Modifier.height(50.dp))   // posto per la barra di stato, che resta ferma sopra le pagine
                 if (q == 0) Box(Modifier.weight(1f).navigationBarsPadding()) { PaginaCosaConta() }
                 else if (p < pagineApp) {
                     val inizio = if (p == 0) 0 else COLONNE * RIGHE_PRIMA + (p - 1) * COLONNE * RIGHE
@@ -242,6 +253,8 @@ fun SchermataHome() {
                 }
             }
         }
+        // la barra di stato: ferma, non scorre con le pagine
+        BarraStato(if (Tema.chiaro) Color(0xFF141414) else Color.White)
         // Puntini, Cerca e Dock: in basso, fermi (anche in modifica); verso la Libreria scendono e spariscono
         Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().graphicsLayer {
             translationY = versoLibreria * 260 * densita; alpha = 1f - versoLibreria
@@ -392,10 +405,10 @@ private fun WidgetOggi(modifier: Modifier) {
     val adesso = Date()
     val evento = remember { prossimoEvento(ctx) }
     val su = if (Tema.solido) Color.White else Tema.testo
-    Column(modifier.height(156.dp).vetro(26.dp, tinta = Tema.corallo).padding(16.dp)) {
+    Column(modifier.height(ALTEZZA_WIDGET).vetro(26.dp, tinta = Tema.corallo).padding(16.dp)) {
         Text(SimpleDateFormat("EEEE", Locale.ITALIAN).format(adesso).uppercase(),
             style = stile.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (Tema.solido) Color(0xFFFFE0D8) else Color(0xFFFF6B6B)))
-        Text(SimpleDateFormat("d", Locale.ITALIAN).format(adesso), style = stile.copy(fontSize = 48.sp, fontWeight = FontWeight.Light, color = su))
+        Text(SimpleDateFormat("d", Locale.ITALIAN).format(adesso), style = stile.copy(fontSize = if (ALTEZZA_WIDGET < 150.dp) 36.sp else 48.sp, fontWeight = FontWeight.Light, color = su, lineHeight = if (ALTEZZA_WIDGET < 150.dp) 38.sp else 52.sp))
         Spacer(Modifier.weight(1f))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(3.dp).height(30.dp).background(if (Tema.solido) Color.White else Color(0xFFFF74A6), RoundedCornerShape(2.dp)))
@@ -428,7 +441,7 @@ private fun WidgetBatteria(modifier: Modifier) {
         livello = stato?.getIntExtra(BatteryManager.EXTRA_LEVEL, 100) ?: 100
     }
     val su = if (Tema.solido) Color.White else Tema.testo
-    Column(modifier.height(156.dp).vetro(26.dp, tinta = Color(0xFF141414)).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.height(ALTEZZA_WIDGET).vetro(26.dp, tinta = Color(0xFF141414)).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text("Batterie", style = stile.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = su.copy(alpha = 0.75f)), modifier = Modifier.align(Alignment.Start))
         Spacer(Modifier.height(10.dp))
         Canvas(Modifier.size(58.dp)) {

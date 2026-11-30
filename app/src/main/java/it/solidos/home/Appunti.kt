@@ -116,7 +116,7 @@ class AppuntiActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Tema.carica(this)
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
-        setContent { PannelloAppunti { finish() } }
+        setContent { ToccoSolidOS { PannelloAppunti { finish() } } }
     }
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) Appunti.ricorda(this) }
 }

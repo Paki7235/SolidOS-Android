@@ -108,7 +108,7 @@ class Fotocamera : ComponentActivity() {
         val permessi = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
         if (permessi.any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) requestPermissions(permessi, 1)
         val qr = intent.getBooleanExtra("qr", false)
-        setContent { SchermataFotocamera(if (qr) "QR" else "FOTO") }
+        setContent { ToccoSolidOS { SchermataFotocamera(if (qr) "QR" else "FOTO") } }
     }
     override fun onRequestPermissionsResult(r: Int, p: Array<String>, g: IntArray) { super.onRequestPermissionsResult(r, p, g); recreate() }
 }
@@ -190,12 +190,12 @@ private fun SchermataFotocamera(inizio: String) {
         val nome = "SolidOS_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date())
         if (modo == "VIDEO") {
             val r = registrazione
-            if (r != null) { r.stop(); registrazione = null; return }
+            if (r != null) { r.stop(); registrazione = null; SuoniSistema.fineVideo(); return }
             val opz = MediaStoreOutputOptions.Builder(ctx.contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
                 .setContentValues(ContentValues().apply { put(MediaStore.Video.Media.DISPLAY_NAME, nome); if (android.os.Build.VERSION.SDK_INT >= 29) put("relative_path", "Movies/SolidOS") }).build()
             val pr = video.output.prepareRecording(ctx, opz)
             if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) pr.withAudioEnabled()
-            inizioReg = System.currentTimeMillis()
+            inizioReg = System.currentTimeMillis(); SuoniSistema.inizioVideo()
             registrazione = pr.start(androidx.core.content.ContextCompat.getMainExecutor(ctx)) { e -> if (e is VideoRecordEvent.Finalize && !e.hasError()) ultima = e.outputResults.outputUri to null }
             return
         }
@@ -204,7 +204,7 @@ private fun SchermataFotocamera(inizio: String) {
             if (android.os.Build.VERSION.SDK_INT >= 29) put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/SolidOS")
         }
         val uscita = ImageCapture.OutputFileOptions.Builder(ctx.contentResolver, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, valori).build()
-        lampo = true
+        lampo = true; SuoniSistema.scatto()
         foto.takePicture(uscita, androidx.core.content.ContextCompat.getMainExecutor(ctx), object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(r: ImageCapture.OutputFileResults) {
                 val u = r.savedUri ?: return

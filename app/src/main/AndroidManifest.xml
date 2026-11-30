@@ -25,6 +25,7 @@
     <uses-permission android:name="android.permission.READ_SYNC_STATS" />
     <!-- Fotocamera e Messaggi di SolidOS; Centro di Controllo -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />

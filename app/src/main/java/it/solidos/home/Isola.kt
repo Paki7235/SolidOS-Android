@@ -144,7 +144,8 @@ class FineTimer : BroadcastReceiver() {
         val apri = PendingIntent.getActivity(ctx, 42, Intent(ctx, Home::class.java), PendingIntent.FLAG_IMMUTABLE)
         nm.notify(42, Notification.Builder(ctx, "timer").setSmallIcon(R.drawable.ic_logo).setContentTitle("Timer").setContentText("Il tempo è finito")
             .setCategory(Notification.CATEGORY_ALARM).setContentIntent(apri).setAutoCancel(true).build())
-        StatoIsola.mostraBreve("timer", "Tempo finito")
+        SuoniSistema.sveglia(ctx)
+        StatoIsola.mostraBreve("timer", "Tempo finito: tocca per fermare", { SuoniSistema.fermaSveglia() })
     }
 }
 
@@ -200,7 +201,7 @@ class IsolaServizio : LifecycleService(), SavedStateRegistryOwner {
         val v = ComposeView(this).apply {
             setViewTreeLifecycleOwner(this@IsolaServizio)
             setViewTreeSavedStateRegistryOwner(this@IsolaServizio)
-            setContent { Isola() }
+            setContent { ToccoSolidOS { Isola() } }
             setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_OUTSIDE) StatoIsola.aperta = false; false }
         }
         val alto = resources.getIdentifier("status_bar_height", "dimen", "android").let { if (it > 0) resources.getDimensionPixelSize(it) else 60 }
