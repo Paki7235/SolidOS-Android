@@ -25,6 +25,8 @@
     <uses-permission android:name="android.permission.READ_SYNC_STATS" />
     <!-- Fotocamera e Messaggi di SolidOS; Centro di Controllo -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
@@ -268,6 +270,15 @@
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
+
+        <!-- Videochiamate (le stesse del PC, con il Solid ID) -->
+        <activity android:name=".Videochiamate" android:exported="true" android:label="Videochiamate" android:icon="@drawable/icona_videochiamate"
+            android:taskAffinity="it.solidos.videochiamate" android:windowSoftInputMode="adjustResize" android:theme="@style/Tema.SolidOS">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity>
+        <activity android:name=".SchermoChiamata" android:exported="false" android:taskAffinity="it.solidos.chiamata" android:launchMode="singleTask"
+            android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true" android:theme="@style/Tema.SolidOS"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
 
         <!-- Fotocamera -->
         <activity android:name=".Fotocamera" android:exported="true" android:label="Fotocamera" android:icon="@drawable/icona_fotocamera"

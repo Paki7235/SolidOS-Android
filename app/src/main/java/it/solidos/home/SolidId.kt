@@ -18,6 +18,7 @@ class SolidId(private val ctx: Context) {
     val nome get() = p.getString("nome", "") ?: ""
     val email get() = p.getString("email", "") ?: ""
     val dispositivo get() = p.getString("dispositivo", "") ?: ""
+    val utente get() = p.getString("utente", "") ?: ""
 
     class Errore(msg: String) : Exception(msg)
 
@@ -58,6 +59,9 @@ class SolidId(private val ctx: Context) {
     }
 
     fun esci() { p.edit().clear().apply() }
+
+    /** Una funzione del Solid ID (per esempio persona_da_email). */
+    fun rpc(nome: String, corpo: String): String = richiesta("POST", "/rest/v1/rpc/$nome", corpo, token())
 
     /** Il token valido (rinnovato se è scaduto). */
     fun token(): String {

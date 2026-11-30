@@ -154,6 +154,8 @@ class IsolaServizio : LifecycleService(), SavedStateRegistryOwner {
     override val savedStateRegistry: SavedStateRegistry get() = registro.savedStateRegistry
     private var vista: ComposeView? = null
     private var appunti: ClipboardManager.OnPrimaryClipChangedListener? = null
+    // le videochiamate in arrivo (Solid ID in tempo reale)
+    private val chiamate by lazy { AscoltaChiamate(applicationContext) }
 
     private val batteria = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -179,6 +181,7 @@ class IsolaServizio : LifecycleService(), SavedStateRegistryOwner {
         appunti = ClipboardManager.OnPrimaryClipChangedListener { if (Appunti.ricorda(this)) StatoIsola.mostraBreve("appunti", "Copiato", { Appunti.apri(this) }) }
         cm.addPrimaryClipChangedListener(appunti)
         mostra()
+        if (SolidId(this).collegato) chiamate.avvia()
     }
 
     private fun mostra() {
@@ -207,6 +210,7 @@ class IsolaServizio : LifecycleService(), SavedStateRegistryOwner {
     }
 
     override fun onDestroy() {
+        chiamate.ferma()
         runCatching { unregisterReceiver(batteria) }
         appunti?.let { getSystemService(ClipboardManager::class.java).removePrimaryClipChangedListener(it) }
         vista?.let { runCatching { getSystemService(WindowManager::class.java).removeView(it) } }
