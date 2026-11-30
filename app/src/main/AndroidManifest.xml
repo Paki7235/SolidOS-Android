@@ -25,6 +25,9 @@
     <uses-permission android:name="android.permission.READ_SYNC_STATS" />
     <!-- Fotocamera e Messaggi di SolidOS; Centro di Controllo -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
@@ -288,6 +291,17 @@
         <activity android:name=".Dove" android:exported="true" android:label="Dov'è" android:icon="@drawable/icona_dove"
             android:taskAffinity="it.solidos.dove" android:theme="@style/Tema.SolidOS">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity>
+
+        <!-- Foto, con «Cerchia» per staccare un oggetto -->
+        <activity android:name=".Foto" android:exported="true" android:label="Foto" android:icon="@drawable/icona_foto"
+            android:taskAffinity="it.solidos.foto" android:theme="@style/Tema.SolidOS">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
         </activity>
 
         <!-- Fotocamera -->

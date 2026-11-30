@@ -67,6 +67,7 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")       // codici a barre e QR del Wallet
     // Documenti: i file vecchi di Office (.doc .xls .ppt), letti con Apache POI
     implementation("com.squareup.okhttp3:okhttp:4.12.0")   // videochiamate: tempo reale del Solid ID
+    implementation("androidx.exifinterface:exifinterface:1.3.7")   // Foto: il verso giusto delle foto
     // Fotocamera di SolidOS
     implementation("androidx.camera:camera-camera2:1.3.4")
     implementation("androidx.camera:camera-lifecycle:1.3.4")

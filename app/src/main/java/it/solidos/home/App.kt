@@ -62,7 +62,7 @@ class Archivio(private val ctx: Context) {
         Documenti::class.java.name to (R.drawable.icona_documenti to "Documenti"), VicinaActivity::class.java.name to (R.drawable.icona_vicina to "Vicina"),
         Fotocamera::class.java.name to (R.drawable.icona_fotocamera to "Fotocamera"), Messaggi::class.java.name to (R.drawable.icona_messaggi to "Messaggi"),
         Videochiamate::class.java.name to (R.drawable.icona_videochiamate to "Videochiamate"),
-        Dove::class.java.name to (R.drawable.icona_dove to "Dov'è"))
+        Dove::class.java.name to (R.drawable.icona_dove to "Dov'è"), Foto::class.java.name to (R.drawable.icona_foto to "Foto"))
 
     fun tutte(): List<AppTelefono> {
         val intento = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -105,7 +105,8 @@ class Archivio(private val ctx: Context) {
         val tolte = pref.getString("tolte", "")!!.split(",").filter { it.isNotBlank() }.toSet()
         // le Impostazioni di Android restano nella Libreria: sulla Home ci sono quelle di SolidOS
         // fotocamera e messaggi di Android restano nella Libreria: sulla Home ci sono quelli di SolidOS
-        val doppioni = setOfNotNull(predefinita(Intent(MediaStore.ACTION_IMAGE_CAPTURE)), predefinita(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")))) - ctx.packageName
+        val doppioni = setOfNotNull(predefinita(Intent(MediaStore.ACTION_IMAGE_CAPTURE)), predefinita(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:"))),
+            predefinita(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY))) - ctx.packageName
         val disponibili = tutte.filter { it.chiave !in nelDock && it.chiave !in tolte && it.pacchetto != "com.android.settings" && it.pacchetto !in doppioni }
         if (ordine == null) {
             // prima volta: prima le app con l'icona di SolidOS, poi le altre
