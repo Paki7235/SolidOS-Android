@@ -50,6 +50,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.res.painterResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -154,6 +156,9 @@ private fun rispondi(ctx: Context, e: Evento, si: Boolean) = runCatching {
 
 private fun collegamento(e: Evento) = Regex("https?://\\S*(meet|zoom|teams|whereby|jit\\.si|webex)\\S*").find(e.luogo + " " + e.descrizione)?.value
 
+private val vetroScuro = Color(0x8C0E2A63)
+private val grigioChiaro = Color(0xB3FFFFFF)
+
 @Composable
 fun PaginaCosaConta() {
     val ctx = LocalContext.current
@@ -168,100 +173,258 @@ fun PaginaCosaConta() {
     }
     val ora = System.currentTimeMillis()
     val nome = SolidId(ctx).nome.substringBefore(' ')
-    val promemoria = remember(giro) {
-        val oggi = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
-        Sincronia.File_(ctx, "promemoria").leggi().values.filter { !it.optBoolean("fatto") && it.optString("scadenza").isNotBlank() && it.optString("scadenza").take(10) <= oggi }
-    }
     val prossimo = ev.firstOrNull { !it.invito && it.inizio > ora - 15 * 60_000 }
     val invito = ev.firstOrNull { it.invito }
-    val presto = prossimo?.takeIf { it.inizio - ora in -15 * 60_000..60 * 60_000 }
     val musica = StatoIsola.musica
+    val pref = ctx.getSharedPreferences("solidos", Context.MODE_PRIVATE)
+    val apri = { i: Intent -> runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; Unit }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
-        Text(if (nome.isNotBlank()) "Ecco cosa conta, $nome" else "Ecco cosa conta", style = st.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 18.dp))
-        Text("Dalle tue app e dai tuoi dispositivi", style = st.copy(fontSize = 13.sp, color = bianco.copy(alpha = 0.8f)), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp))
-        val schede = mutableListOf<@Composable (Modifier) -> Unit>()
-        if (dispositivi.isNotEmpty()) schede += { m -> val d = dispositivi.first()
-            Scheda(m, "Dov'è", "M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z M12 7a2 2 0 1 0 0 4a2 2 0 0 0 0-4z", Color(0xFF34C759), {
-                ctx.startActivity(Intent(ctx, Impostazioni::class.java).putExtra("pagina", "dispositivi")) }) {
-                Text(d.optString("nome"), style = st.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
-                Text(listOfNotNull(if (d.isNull("batteria")) null else "${d.optInt("batteria")}%", "collegato al Solid ID").joinToString(" · "), style = st.copy(fontSize = 12.sp, color = bianco.copy(alpha = 0.8f)))
-                if (dispositivi.size > 1) Text("e altri ${dispositivi.size - 1}", style = st.copy(fontSize = 12.sp, color = bianco.copy(alpha = 0.8f)))
-            } }
-        if (invito != null) schede += { m ->
-            Scheda(m, "Invito", "M4 6h16v14H4z M4 10h16 M9 3v4 M15 3v4", Color(0xFFFF9F0A)) {
-                Text(invito.titolo, style = st.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 2)
-                Text(SimpleDateFormat("EEE d MMM HH:mm", Locale.ITALIAN).format(Date(invito.inizio)) + (if (invito.luogo.isNotBlank()) " · ${invito.luogo}" else ""), style = st.copy(fontSize = 12.sp, color = bianco.copy(alpha = 0.8f)), maxLines = 2)
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Bottone("Ci sono", true) { rispondi(ctx, invito, true); giro++ }; Bottone("No", false) { rispondi(ctx, invito, false); giro++ }
+    Box(Modifier.fillMaxSize()) {
+        // in alto il cielo si scalda, come nel video
+        Box(Modifier.fillMaxWidth().height(220.dp).background(Brush.verticalGradient(listOf(Color(0x66FFB4C8), Color(0x33C58BFF), Color.Transparent))))
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            Text(if (nome.isNotBlank()) "Ecco le novità, $nome" else "Ecco le novità", style = st.copy(fontSize = 19.sp, fontWeight = FontWeight.Bold), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Simbolo("M4 6h16v12H4z M4 10h16", grigioChiaro, 12, 2f)
+                Text("  Aggiornamenti da amici, app e attività", style = st.copy(fontSize = 12.sp, color = grigioChiaro))
+            }
+            // 1. Dov'è e Inviti
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Scheda2(Modifier.weight(1f).height(176.dp), R.drawable.icona_dove, "Dov'è", dispositivi.firstOrNull()?.optString("nome")?.let { "$it è qui vicino" } ?: "I tuoi dispositivi",
+                    { apri(Intent(ctx, Impostazioni::class.java).putExtra("pagina", "dispositivi")) }) { Mappa(dispositivi.firstOrNull()?.optString("nome")) }
+                Scheda2(Modifier.weight(1f).height(176.dp), R.drawable.icona_calendario, "Inviti", if (invito != null) "Hai un invito" else "Nessun invito nuovo",
+                    { apri(Intent(Intent.ACTION_VIEW, CalendarContract.CONTENT_URI.buildUpon().appendPath("time").build())) }) {
+                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Anello()
+                        Text(invito?.titolo ?: prossimo?.titolo ?: "Il calendario è libero", style = st.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text((invito ?: prossimo)?.let { e -> SimpleDateFormat("EEE d MMM, HH:mm", Locale.ITALIAN).format(Date(e.inizio)) + if (e.luogo.isNotBlank()) " · ${e.luogo}" else "" } ?: "Gli inviti compaiono qui",
+                            style = st.copy(fontSize = 10.sp, color = grigioChiaro), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.weight(1f))
+                        var scelta by remember { mutableIntStateOf(-1) }
+                        Row(Modifier.fillMaxWidth().clip(CircleShape).background(Color(0x33FFFFFF)).padding(3.dp)) {
+                            listOf("M5 12l5 5 9-10", "M6 6l12 12 M18 6L6 18", "M9 9a3 3 0 1 1 4 2.8c-.6.3-1 .9-1 1.6V14 M12 17.5h.01").forEachIndexed { k, d ->
+                                Box(Modifier.weight(1f).height(26.dp).clip(CircleShape).background(if (scelta == k) Color.White else Color.Transparent)
+                                    .clickable { scelta = k; if (invito != null && k < 2) { rispondi(ctx, invito, k == 0); giro++ } }, contentAlignment = Alignment.Center) {
+                                    if (k == 0 && scelta == 0) Box(Modifier.size(18.dp).clip(CircleShape).background(Color(0xFF34C759)), contentAlignment = Alignment.Center) { Simbolo(d, Color.White, 12, 2.6f) }
+                                    else Simbolo(d, if (scelta == k) Color(0xFF111111) else grigioChiaro, 14, 2.2f)
+                                }
+                            }
+                        }
+                    }
                 }
-            } }
-        if (prossimo != null) schede += { m ->
-            val link = collegamento(prossimo)
-            Scheda(m, if (link != null) "Riunione" else "Prossimo impegno", "M4 6h16v14H4z M4 10h16 M9 3v4 M15 3v4", Color(0xFF5AC8FA), {
-                ctx.startActivity(Intent(Intent.ACTION_VIEW, CalendarContract.CONTENT_URI.buildUpon().appendPath("events").appendPath("${prossimo.id}").build()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) {
-                Text(prossimo.titolo, style = st.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 2)
-                val min = (prossimo.inizio - ora) / 60_000
-                Text(if (min in 0..90) "tra $min min" else if (min < 0) "è iniziata" else SimpleDateFormat("EEE HH:mm", Locale.ITALIAN).format(Date(prossimo.inizio)), style = st.copy(fontSize = 12.sp, color = bianco.copy(alpha = 0.8f)))
-                if (link != null && presto != null) Row(Modifier.padding(top = 8.dp)) { Bottone("Partecipa", true, Color(0xFF0A84FF)) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } }
-            } }
-        if (presto != null) schede += { m ->
-            val nm = ctx.getSystemService(NotificationManager::class.java)
-            val attiva = nm.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_PRIORITY || nm.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_NONE
-            Scheda(m, "Full immersione", "M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z", Color(0xFFBF5AF2), {
-                if (!nm.isNotificationPolicyAccessGranted) ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                else { nm.setInterruptionFilter(if (attiva) NotificationManager.INTERRUPTION_FILTER_ALL else NotificationManager.INTERRUPTION_FILTER_PRIORITY); giro++ }
-            }) {
-                Text(if (attiva) "Attiva: solo le cose importanti" else "Attivala per «${presto.titolo}»", style = st.copy(fontSize = 12.sp, color = bianco.copy(alpha = 0.85f)), maxLines = 2)
-            } }
-        val titoloMusica = musica?.titolo ?: ctx.getSharedPreferences("solidos", Context.MODE_PRIVATE).getString("musica_titolo", null)
-        if (titoloMusica != null) schede += { m ->
-            Scheda(m, "Musica", "M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0z M20 16a3 3 0 1 1-6 0a3 3 0 0 1 6 0z", Color(0xFFFF2D55), sfondo = Color(0x55000000)) {
-                Text(if (musica?.suona == true) "In ascolto" else "Riprendi da dove eri", style = st.copy(fontSize = 12.sp, color = bianco.copy(alpha = 0.8f)))
-                Spacer(Modifier.height(10.dp))
-                Text(titoloMusica, style = st.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(musica?.artista ?: ctx.getSharedPreferences("solidos", Context.MODE_PRIVATE).getString("musica_artista", "") ?: "", style = st.copy(fontSize = 12.sp, color = bianco.copy(alpha = 0.8f)), maxLines = 1)
-                if (musica?.controller != null) Row(Modifier.padding(top = 8.dp)) { Bottone(if (musica.suona) "Pausa" else "Play", false) {
-                    if (musica.suona) musica.controller.transportControls.pause() else musica.controller.transportControls.play() } }
-            } }
-        if (meteo != null) schede += { m -> val d = meteo!!
-            Scheda(m, "Meteo", Meteo.simbolo(d.codice, d.giorno), Color(0xFFFFD60A)) {
-                Text("${d.gradi}° · ${Meteo.descrizione(d.codice)}", style = st.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
-                Text("${d.luogo.ifBlank { "Qui" }} · Max ${d.max}° Min ${d.min}°", style = st.copy(fontSize = 12.sp, color = bianco.copy(alpha = 0.8f)), maxLines = 1)
-            } }
-        // due per riga
-        schede.chunked(2).forEach { coppia ->
-            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                coppia.forEach { it(Modifier.weight(1f)) }
-                if (coppia.size == 1) Spacer(Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(12.dp))
+            // 2. Riunione + Full immersione (collegate da una linea) | Musica
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.weight(1f)) {
+                    // la linea che unisce le due schede, come nel video
+                    Box(Modifier.padding(start = 2.dp, top = 40.dp).width(2.dp).height(130.dp).background(Color(0x55FFFFFF)))
+                    Column(Modifier.padding(start = 10.dp)) {
+                        val link = prossimo?.let { collegamento(it) }
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(vetroScuro).clickable {
+                            if (link != null) apri(Intent(Intent.ACTION_VIEW, Uri.parse(link))) else apri(Intent(ctx, Promemoria::class.java)) }.padding(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Image(painterResource(R.drawable.icona_videochiamate), null, Modifier.size(34.dp))
+                                Text("  " + (prossimo?.titolo ?: "Nessuna riunione"), style = st.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val min = prossimo?.let { ((it.inizio - ora) / 60_000).coerceAtLeast(0) }
+                                Pillola(if (min == null) "—" else if (min < 60) "${min}m" else "${min / 60}h", "M12 7v5l3 2 M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z", Color(0x33FFFFFF))
+                                Pillola("Partecipa", null, Color(0xFF0A84FF))
+                            }
+                        }
+                        Etichetta("Videochiamate")
+                        val nm = ctx.getSystemService(NotificationManager::class.java)
+                        val attiva = nm.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(vetroScuro).clickable {
+                            if (!nm.isNotificationPolicyAccessGranted) apri(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                            else { nm.setInterruptionFilter(if (attiva) NotificationManager.INTERRUPTION_FILTER_ALL else NotificationManager.INTERRUPTION_FILTER_PRIORITY); giro++ } }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(34.dp).clip(CircleShape).background(if (attiva) Color(0xFF5E5CE6) else Color(0x33FFFFFF)), contentAlignment = Alignment.Center) { Simbolo("M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z", Color.White, 18, 2f) }
+                            Column(Modifier.padding(start = 8.dp)) {
+                                Text("Full immersione", style = st.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold))
+                                Text(if (attiva) "Attiva" else "Per la prossima riunione", style = st.copy(fontSize = 10.sp, color = grigioChiaro), maxLines = 2)
+                            }
+                        }
+                        Etichetta("Modalità Full immersione")
+                    }
+                }
+                // musica: la copertina riempie la scheda
+                val titolo = musica?.titolo ?: pref.getString("musica_titolo", null)
+                Box(Modifier.weight(1f).height(214.dp).clip(RoundedCornerShape(24.dp)).background(Brush.verticalGradient(listOf(Color(0xFF2B5D86), Color(0xFF0D2B4A), Color(0xFF07182C))))
+                    .clickable { apri(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)) }) {
+                    if (musica?.copertina != null) Image(musica.copertina, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                    else Canvas(Modifier.fillMaxSize()) { // onde del mare
+                        for (k in 0 until 9) drawLine(Color(0x22FFFFFF), androidx.compose.ui.geometry.Offset(0f, size.height * (0.45f + k * 0.06f)), androidx.compose.ui.geometry.Offset(size.width, size.height * (0.42f + k * 0.06f)), 2f)
+                    }
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent, Color(0x99000000)))))
+                    Column(Modifier.fillMaxSize().padding(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Image(painterResource(R.drawable.icona_musica), null, Modifier.size(34.dp))
+                            Column(Modifier.padding(start = 8.dp)) {
+                                Text("Musica ›", style = st.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold))
+                                Text(if (musica?.suona == true) "In ascolto" else "Riprendi l'ascolto", style = st.copy(fontSize = 10.sp, color = grigioChiaro))
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Column(Modifier.weight(1f)) {
+                                Text(titolo ?: "Niente da riprendere", style = st.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(musica?.artista ?: pref.getString("musica_artista", "") ?: "", style = st.copy(fontSize = 10.sp, color = grigioChiaro), maxLines = 1)
+                            }
+                            Row(Modifier.clip(CircleShape).background(Color(0x40FFFFFF)).clickable {
+                                val c = musica?.controller
+                                if (c != null) { if (musica.suona) c.transportControls.pause() else c.transportControls.play() } else apri(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC))
+                            }.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Simbolo(if (musica?.suona == true) "M8 5v14 M16 5v14" else "M7 4v16l13-8z", Color.White, 11, 2.4f)
+                                Text(if (musica?.suona == true) " Pausa" else " Play", style = st.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold))
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            // 3. Casa: i tuoi dispositivi e i comandi rapidi, a riquadri come nel video
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(vetroScuro).padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(painterResource(R.drawable.icona_impostazioni), null, Modifier.size(34.dp))
+                    Column(Modifier.padding(start = 8.dp)) {
+                        Text("Casa ›", style = st.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold))
+                        Text(meteo?.let { "${it.luogo.ifBlank { "Qui" }} · ${Meteo.descrizione(it.codice)}" } ?: "In base a dove sei", style = st.copy(fontSize = 10.sp, color = grigioChiaro))
+                    }
+                }
+                Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f).height(96.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x22FFFFFF)).padding(10.dp)) {
+                        Text("${meteo?.gradi ?: "--"}°", style = st.copy(fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFFF9F0A)))
+                        Spacer(Modifier.weight(1f))
+                        Text("Fuori", style = st.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold)); Text("Max ${meteo?.max ?: "--"}° Min ${meteo?.min ?: "--"}°", style = st.copy(fontSize = 9.sp, color = grigioChiaro))
+                    }
+                    Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val disp = dispositivi.take(2)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Riquadro(Modifier.weight(1f), disp.getOrNull(0)?.optString("nome") ?: "Solid ID", disp.getOrNull(0)?.let { if (it.isNull("batteria")) "Collegato" else "${it.optInt("batteria")}%" } ?: "Accedi", "M3 5h18v11H3z M1 19h22", false) {
+                                apri(Intent(ctx, Impostazioni::class.java).putExtra("pagina", "dispositivi")) }
+                            Riquadro(Modifier.weight(1f), "Torcia", if (Torcia.accesa) "Accesa" else "Spenta", "M8 2h8v5l-2 4v11h-4V11L8 7z M8 6h8", Torcia.accesa) { Torcia.cambia(ctx); giro++ }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Riquadro(Modifier.weight(1f), disp.getOrNull(1)?.optString("nome") ?: "Vicina", disp.getOrNull(1)?.let { "Collegato" } ?: "Manda file", "M5 12a7 7 0 0 1 14 0 M8.5 12a3.5 3.5 0 0 1 7 0 M12 12v8", false) {
+                                apri(Intent(ctx, VicinaActivity::class.java)) }
+                            val timer = TimerSolid.fine > ora
+                            Riquadro(Modifier.weight(1f), "Timer", if (timer) TimerSolid.testo() else "5 minuti", "M10 3h4 M12 8v5l3 2 M12 5a8 8 0 1 0 0 16a8 8 0 0 0 0-16z", timer) {
+                                if (timer) TimerSolid.ferma(ctx) else TimerSolid.avvia(ctx, 5); giro++ }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            // 4. Diario (Note) e chiamate perse (Telefono)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Column(Modifier.fillMaxWidth().height(108.dp).clip(RoundedCornerShape(24.dp)).background(vetroScuro).clickable { apri(Intent(ctx, Note::class.java)) }.padding(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Image(painterResource(R.drawable.icona_note), null, Modifier.size(30.dp))
+                            Column(Modifier.padding(start = 8.dp)) { Text("Diario ›", style = st.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold)); Text("Com'è andata oggi?", style = st.copy(fontSize = 10.sp, color = grigioChiaro)) }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+                            listOf(0.4f, 0.7f, 0.5f, 0.9f, 0.6f, 0.8f, 0.45f, 0.75f, 0.55f, 0.95f).forEachIndexed { k, h ->
+                                Box(Modifier.width(5.dp).height((34 * h).dp).clip(RoundedCornerShape(3.dp)).background(listOf(Color(0xFFBF5AF2), Color(0xFFFF375F), Color(0xFF5E5CE6))[k % 3])) }
+                        }
+                    }
+                    Etichetta("Note")
+                }
+                Column(Modifier.weight(1f)) {
+                    val perse = remember(giro) { chiamatePerse(ctx) }
+                    Row(Modifier.fillMaxWidth().height(108.dp).clip(RoundedCornerShape(24.dp)).background(vetroScuro).clickable {
+                        if (perse == null) (ctx as? androidx.activity.ComponentActivity)?.requestPermissions(arrayOf(Manifest.permission.READ_CALL_LOG), 8)
+                        else apri(Intent(Intent.ACTION_VIEW, android.provider.CallLog.Calls.CONTENT_URI)); giro++ }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Image(painterResource(R.drawable.icona_telefono), null, Modifier.size(34.dp))
+                        Column(Modifier.padding(start = 8.dp)) {
+                            Text(when { perse == null -> "Chiamate"; perse.first == 0 -> "Nessuna chiamata persa"; perse.first == 1 -> "1 chiamata persa"; else -> "${perse.first} chiamate perse" },
+                                style = st.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), maxLines = 2)
+                            Text(perse?.second ?: "Tocca per vederle", style = st.copy(fontSize = 10.sp, color = grigioChiaro), maxLines = 1)
+                        }
+                    }
+                    Etichetta("Telefono")
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** Le chiamate perse delle ultime 24 ore (numero, chi è l'ultima); null se manca il permesso. */
+private fun chiamatePerse(ctx: Context): Pair<Int, String>? {
+    if (ctx.checkSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) return null
+    return runCatching { ctx.contentResolver.query(android.provider.CallLog.Calls.CONTENT_URI, arrayOf(android.provider.CallLog.Calls.CACHED_NAME, android.provider.CallLog.Calls.NUMBER),
+        "${android.provider.CallLog.Calls.TYPE}=? AND ${android.provider.CallLog.Calls.DATE}>?", arrayOf("${android.provider.CallLog.Calls.MISSED_TYPE}", "${System.currentTimeMillis() - 86_400_000}"),
+        "${android.provider.CallLog.Calls.DATE} DESC")?.use { c -> c.count to (if (c.moveToFirst()) (c.getString(0) ?: c.getString(1) ?: "") else "") } }.getOrNull() ?: (0 to "")
+}
+
+@Composable
+private fun Scheda2(m: Modifier, icona: Int, titolo: String, sotto: String, apri: () -> Unit, contenuto: @Composable () -> Unit) {
+    Column(m.clip(RoundedCornerShape(24.dp)).background(vetroScuro).clickable { apri() }.padding(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icona == R.drawable.icona_calendario) IconaCalendario(30.dp) else Image(painterResource(icona), null, Modifier.size(30.dp))
+            Column(Modifier.padding(start = 8.dp)) {
+                Text("$titolo ›", style = st.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                Text(sotto, style = st.copy(fontSize = 10.sp, color = grigioChiaro), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        // promemoria di oggi, larga
-        Scheda(Modifier.fillMaxWidth(), "Promemoria di oggi · ${promemoria.size}", "M9 6h11 M9 12h11 M9 18h11 M4.5 6h.01 M4.5 12h.01 M4.5 18h.01", Color(0xFFFF9F0A), {
-            ctx.startActivity(Intent(ctx, Promemoria::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) {
-            Text(if (promemoria.isEmpty()) "Niente in scadenza oggi" else promemoria.take(4).joinToString(" · ") { it.optString("titolo") }, style = st.copy(fontSize = 12.sp, color = bianco.copy(alpha = 0.85f)), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        if (schede.size < 2) Text("Qui compaiono i tuoi dispositivi, gli inviti, le riunioni, la musica e il meteo. Accedi al Solid ID e dai il permesso per il calendario e la posizione.",
-            style = st.copy(fontSize = 12.sp, color = bianco.copy(alpha = 0.8f)), modifier = Modifier.padding(vertical = 14.dp))
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().weight(1f)) { contenuto() }
     }
 }
 
-@Composable
-private fun Scheda(m: Modifier, titolo: String, d: String, colore: Color, apri: (() -> Unit)? = null, sfondo: Color = Color(0x2EFFFFFF), contenuto: @Composable () -> Unit) {
-    Column(m.clip(RoundedCornerShape(22.dp)).background(sfondo).then(if (apri != null) Modifier.clickable { runCatching { apri() } } else Modifier).padding(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Simbolo(d, colore, 15, 2f)
-            Text(" $titolo", style = st.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-        }
-        Spacer(Modifier.height(4.dp))
-        contenuto()
+@Composable private fun Etichetta(t: String) = Text(t, style = st.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = grigioChiaro), textAlign = TextAlign.Center,
+    modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp))
+
+@Composable private fun Pillola(t: String, d: String?, sfondo: Color) {
+    Row(Modifier.clip(CircleShape).background(sfondo).padding(horizontal = 9.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (d != null) { Simbolo(d, Color.White, 11, 2f); Spacer(Modifier.width(3.dp)) }
+        Text(t, style = st.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold))
     }
 }
 
-@Composable
-private fun Bottone(t: String, pieno: Boolean, colore: Color = Color.White, azione: () -> Unit) {
-    Text(t, style = st.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (pieno && colore == Color.White) Color(0xFF111111) else Color.White),
-        modifier = Modifier.clip(CircleShape).background(if (pieno) colore else Color(0x33FFFFFF)).clickable { runCatching { azione() } }.padding(horizontal = 12.dp, vertical = 6.dp))
+@Composable private fun Riquadro(m: Modifier, titolo: String, sotto: String, d: String, acceso: Boolean, azione: () -> Unit) {
+    Row(m.height(44.dp).clip(RoundedCornerShape(14.dp)).background(if (acceso) Color(0xFFFFF4D6) else Color(0x22FFFFFF)).clickable { runCatching { azione() } }.padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(24.dp).clip(CircleShape).background(if (acceso) Color(0xFFFFCC00) else Color(0x33FFFFFF)), contentAlignment = Alignment.Center) { Simbolo(d, if (acceso) Color(0xFF3A2A00) else Color.White, 14, 2f) }
+        Column(Modifier.padding(start = 6.dp)) {
+            Text(titolo, style = st.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = if (acceso) Color(0xFF1C1C1E) else Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sotto, style = st.copy(fontSize = 9.sp, color = if (acceso) Color(0xFF6B6B6B) else grigioChiaro), maxLines = 1)
+        }
+    }
 }
 
+/** Una piccola mappa scura con te e il dispositivo vicino, come la scheda Dov'è del video. */
+@Composable private fun Mappa(chi: String?) {
+    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(Color(0xFF203F52))) {
+        Canvas(Modifier.fillMaxSize()) {
+            val strade = Color(0xFF35627A)
+            drawLine(strade, androidx.compose.ui.geometry.Offset(0f, size.height * 0.3f), androidx.compose.ui.geometry.Offset(size.width, size.height * 0.55f), 9f)
+            drawLine(strade, androidx.compose.ui.geometry.Offset(size.width * 0.3f, 0f), androidx.compose.ui.geometry.Offset(size.width * 0.55f, size.height), 7f)
+            drawLine(strade, androidx.compose.ui.geometry.Offset(size.width * 0.75f, 0f), androidx.compose.ui.geometry.Offset(size.width * 0.9f, size.height), 5f)
+            drawLine(Color(0xFF2B6E4F), androidx.compose.ui.geometry.Offset(0f, size.height * 0.85f), androidx.compose.ui.geometry.Offset(size.width, size.height * 0.75f), 14f)
+            val me = androidx.compose.ui.geometry.Offset(size.width * 0.68f, size.height * 0.5f)
+            drawCircle(Color(0x330A84FF), 22f, me); drawCircle(Color.White, 10f, me); drawCircle(Color(0xFF0A84FF), 7f, me)
+        }
+        if (chi != null) Box(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 12.dp).size(30.dp).clip(CircleShape).background(Color.White).padding(2.dp)) {
+            Box(Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF5E5CE6)), contentAlignment = Alignment.Center) { Text(chi.take(1).uppercase(), style = st.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold)) }
+        }
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf("M3 11l18-8-8 18-2-8z", "M4 5h16v11H9l-5 4z").forEach { d -> Box(Modifier.size(26.dp).clip(CircleShape).background(Color(0x66000000)), contentAlignment = Alignment.Center) { Simbolo(d, Color.White, 13, 2f) } }
+        }
+    }
+}
+
+/** Il cerchio di persone dell'invito. */
+@Composable private fun Anello() {
+    Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+        val colori = listOf(Color(0xFFFF9F0A), Color(0xFF34C759), Color(0xFF5E5CE6), Color(0xFFFF375F), Color(0xFF64D2FF), Color(0xFFFFD60A), Color(0xFFBF5AF2), Color(0xFF30D158))
+        colori.forEachIndexed { k, c ->
+            val a = Math.toRadians(k * 45.0)
+            Box(Modifier.padding(start = (22 + 18 * Math.cos(a)).dp.coerceAtLeast(0.dp), top = (22 + 18 * Math.sin(a)).dp.coerceAtLeast(0.dp)).size(10.dp).clip(CircleShape).background(c).align(Alignment.TopStart))
+        }
+        Box(Modifier.size(14.dp).clip(CircleShape).background(Color(0xFFFF3B30)))
+    }
+}

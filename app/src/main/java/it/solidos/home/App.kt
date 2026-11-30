@@ -59,7 +59,8 @@ class Archivio(private val ctx: Context) {
     /** Le app di SolidOS dentro questa app, con la loro icona. */
     private val nostre = mapOf(Wallet::class.java.name to (R.drawable.icona_wallet to "Wallet"),
         Promemoria::class.java.name to (R.drawable.icona_promemoria to "Promemoria"), Note::class.java.name to (R.drawable.icona_note to "Note"),
-        Documenti::class.java.name to (R.drawable.icona_documenti to "Documenti"), VicinaActivity::class.java.name to (R.drawable.icona_vicina to "Vicina"))
+        Documenti::class.java.name to (R.drawable.icona_documenti to "Documenti"), VicinaActivity::class.java.name to (R.drawable.icona_vicina to "Vicina"),
+        Fotocamera::class.java.name to (R.drawable.icona_fotocamera to "Fotocamera"), Messaggi::class.java.name to (R.drawable.icona_messaggi to "Messaggi"))
 
     fun tutte(): List<AppTelefono> {
         val intento = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -88,13 +89,11 @@ class Archivio(private val ctx: Context) {
         pm.resolveActivity(intento, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName?.takeIf { it != "android" }
 
     fun dock(tutte: List<AppTelefono>): List<AppTelefono> {
-        val pacchetti = listOfNotNull(
-            predefinita(Intent(Intent.ACTION_DIAL)),
-            predefinita(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:"))),
-            predefinita(Intent(Intent.ACTION_VIEW, Uri.parse("https://solidos.it"))),
-            predefinita(Intent(MediaStore.ACTION_IMAGE_CAPTURE)),
-        )
-        return pacchetti.mapNotNull { p -> tutte.firstOrNull { it.pacchetto == p } }.distinctBy { it.pacchetto }
+        // Telefono e Web quelli di Android; Messaggi e Fotocamera quelli di SolidOS
+        fun pacchetto(i: Intent) = predefinita(i)?.let { p -> tutte.firstOrNull { it.pacchetto == p && p != ctx.packageName } }
+        fun nostra(c: Class<*>) = tutte.firstOrNull { it.pacchetto == ctx.packageName && it.attivita == c.name }
+        return listOfNotNull(pacchetto(Intent(Intent.ACTION_DIAL)), nostra(Messaggi::class.java),
+            pacchetto(Intent(Intent.ACTION_VIEW, Uri.parse("https://solidos.it"))), nostra(Fotocamera::class.java))
     }
 
     /** Le app sulla Home, nell'ordine scelto (le nuove in fondo); quelle tolte restano nella Libreria. */
@@ -103,7 +102,9 @@ class Archivio(private val ctx: Context) {
         val ordine = pref.getString("ordine", null)?.split(",")?.filter { it.isNotBlank() }
         val tolte = pref.getString("tolte", "")!!.split(",").filter { it.isNotBlank() }.toSet()
         // le Impostazioni di Android restano nella Libreria: sulla Home ci sono quelle di SolidOS
-        val disponibili = tutte.filter { it.chiave !in nelDock && it.chiave !in tolte && it.pacchetto != "com.android.settings" }
+        // fotocamera e messaggi di Android restano nella Libreria: sulla Home ci sono quelli di SolidOS
+        val doppioni = setOfNotNull(predefinita(Intent(MediaStore.ACTION_IMAGE_CAPTURE)), predefinita(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")))) - ctx.packageName
+        val disponibili = tutte.filter { it.chiave !in nelDock && it.chiave !in tolte && it.pacchetto != "com.android.settings" && it.pacchetto !in doppioni }
         if (ordine == null) {
             // prima volta: prima le app con l'icona di SolidOS, poi le altre
             return disponibili.sortedBy { if (it.nostra != 0) 0 else 1 }

@@ -29,7 +29,7 @@ object Tema {
 
     val solido get() = veste != "aurora"
     val chiaro get() = veste == "prisma"
-    val sfondoImmagine get() = when (veste) { "prisma" -> R.drawable.sfondo_carta; "notte" -> R.drawable.sfondo_inchiostro; else -> R.drawable.sfondo_viva }
+    val sfondoImmagine get() = when (veste) { "prisma" -> R.drawable.sfondo_carta; "notte" -> R.drawable.sfondo_inchiostro; else -> R.drawable.sfondo_cielo }
 
     val sfondo get() = if (chiaro) Color(0xFFF4F1EA) else if (solido) Color(0xFF0E0E11) else Color(0xFF16131F)
     val superficie get() = if (chiaro) Color.White else if (solido) Color(0xFF1C1C21) else Color(0xFF221E2E)

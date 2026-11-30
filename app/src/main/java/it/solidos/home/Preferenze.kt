@@ -13,8 +13,8 @@ class Preferenze(ctx: Context) {
     var livello: Int get() = p.getInt("livello", 0); set(v) = p.edit().putInt("livello", v).apply()     // 0 Base, 1 Avanzato, 2 Esperto
 
     // Schermata di blocco
-    var bloccoAttivo: Boolean get() = p.getBoolean("blocco_attivo", false); set(v) = salva("blocco_attivo", v)
-    var bloccoOrologio: String get() = s("blocco_orologio", "sottile"); set(v) = salva("blocco_orologio", v)   // sottile | pieno | righe
+    var bloccoAttivo: Boolean get() = p.getBoolean("blocco_attivo", true); set(v) = salva("blocco_attivo", v)
+    var bloccoOrologio: String get() = s("blocco_orologio", "pieno"); set(v) = salva("blocco_orologio", v)   // sottile | pieno | righe
     var bloccoColore: String get() = s("blocco_colore", "#FFFFFF"); set(v) = salva("blocco_colore", v)
     var bloccoSfondo: String get() = s("blocco_sfondo", "veste"); set(v) = salva("blocco_sfondo", v)          // veste | viva | carta | inchiostro | content://…
     var bloccoWidget: List<String>

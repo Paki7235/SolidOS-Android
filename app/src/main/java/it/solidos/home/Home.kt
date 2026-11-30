@@ -44,10 +44,16 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,7 +68,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -72,7 +77,6 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -108,14 +112,20 @@ class Home : ComponentActivity() {
     // Android 10+ lascia leggere gli appunti solo all'app davanti: la Home li prende qui
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && Appunti.ricorda(this)) StatoIsola.mostraBreve("appunti", "Copiato") { Appunti.apri(this) }
+        if (hasFocus && Appunti.ricorda(this)) StatoIsola.mostraBreve("appunti", "Copiato", { Appunti.apri(this) })
     }
 
     override fun onResume() {
         super.onResume()
         Tema.carica(this)
         barre()
+        nascondiBarraSistema(this)
+        StatoIsola.inAlto = true
+        // tornando dal permesso «sopra le altre app» partono blocco e Isola
+        BloccoServizio.avviaSeAttivo(this)
+        IsolaServizio.avvia(this)
     }
+    override fun onPause() { super.onPause(); StatoIsola.inAlto = false }
 
     // Icone della barra di stato scure su Prisma (fondo chiaro), chiare altrove
     private fun barre() {
@@ -163,23 +173,55 @@ fun SchermataHome() {
     val pagine = rememberPagerState(initialPage = 1) { pagineApp + 2 }
     val scope = rememberCoroutineScope()
 
-    Box(Modifier.fillMaxSize()) {
-        Image(painterResource(Tema.sfondoImmagine), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            HorizontalPager(pagine, Modifier.weight(1f).fillMaxWidth(), userScrollEnabled = true) { q ->
-                val p = q - 1
-                if (q == 0) PaginaCosaConta()
+    // la prima volta: il permesso per la schermata di blocco e l'Isola
+    var chiediSopra by remember { mutableStateOf(!android.provider.Settings.canDrawOverlays(ctx) && !ctx.getSharedPreferences("solidos", Context.MODE_PRIVATE).getBoolean("chiesto_sopra", false)) }
+    if (chiediSopra) androidx.compose.material3.AlertDialog(onDismissRequest = { chiediSopra = false },
+        title = { Text("Schermata di blocco e Isola dinamica") },
+        text = { Text("Per mostrare la schermata di blocco di SolidOS, l'Isola dinamica e il Centro di Controllo, SolidOS ha bisogno del permesso «Mostra sopra altre app». Nella pagina che si apre, attivalo per SolidOS.") },
+        confirmButton = { androidx.compose.material3.TextButton({
+            ctx.getSharedPreferences("solidos", Context.MODE_PRIVATE).edit().putBoolean("chiesto_sopra", true).apply(); chiediSopra = false
+            runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName))) } }) { Text("Attiva") } },
+        dismissButton = { androidx.compose.material3.TextButton({ ctx.getSharedPreferences("solidos", Context.MODE_PRIVATE).edit().putBoolean("chiesto_sopra", true).apply(); chiediSopra = false }) { Text("Non ora") } })
+    // quanto ci si è avvicinati alla Libreria (ultima pagina): Dock, Cerca e puntini scendono e spariscono
+    val posizione = pagine.currentPage + pagine.currentPageOffsetFraction
+    // anche su «Cosa conta» (pagina 0) il Dock se ne va, come su iPhone
+    val versoLibreria = maxOf((posizione - pagineApp).coerceIn(0f, 1f), (1f - posizione).coerceIn(0f, 1f))
+    val densita = androidx.compose.ui.platform.LocalDensity.current.density
+    Box(Modifier.fillMaxSize().pointerInput(Unit) {
+        // in alto: a sinistra le notifiche, a destra il Centro di Controllo (come su iPhone)
+        awaitEachGesture {
+            val giu = awaitFirstDown(requireUnconsumed = false)
+            if (giu.position.y > 90 * densita) return@awaitEachGesture
+            var dy = 0f
+            while (true) {
+                val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                val c = e.changes.firstOrNull() ?: break
+                if (!c.pressed) break
+                dy += c.position.y - c.previousPosition.y
+                if (dy > 40 * densita) {
+                    if (giu.position.x > size.width / 2) CentroControllo.apri(ctx) else CentroControllo.notifiche(ctx)
+                    break
+                }
+            }
+        }
+    }) {
+        SfondoVivo()
+        HorizontalPager(pagine, Modifier.fillMaxSize(), userScrollEnabled = true) { q ->
+            val p = q - 1
+            Column(Modifier.fillMaxSize()) {
+                BarraStato(if (Tema.chiaro) Color(0xFF141414) else Color.White)
+                if (q == 0) Box(Modifier.weight(1f).navigationBarsPadding()) { PaginaCosaConta() }
                 else if (p < pagineApp) {
                     val inizio = if (p == 0) 0 else COLONNE * RIGHE_PRIMA + (p - 1) * COLONNE * RIGHE
                     val fine = minOf(home.size, inizio + perPagina(p))
-                    Column(Modifier.fillMaxSize()
+                    Column(Modifier.weight(1f).padding(bottom = 150.dp)
                         .combinedClickable(onClick = { modifica = false }, onLongClick = { modifica = true }, indication = null, interactionSource = null)) {
                         if (p == 0) {
-                            Row(Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                WidgetOggi(Modifier.weight(1f))
+                            Row(Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                 WidgetMeteo(Modifier.weight(1f))
+                                WidgetOggi(Modifier.weight(1f))
                             }
-                        } else Spacer(Modifier.height(14.dp))
+                        } else Spacer(Modifier.height(6.dp))
                         Griglia(
                             app = if (inizio < fine) home.subList(inizio, fine) else emptyList(),
                             modifica = modifica, archivio = archivio,
@@ -191,13 +233,17 @@ fun SchermataHome() {
                             entraInModifica = { modifica = true },
                         )
                     }
-                } else {
+                } else Box(Modifier.weight(1f).navigationBarsPadding()) {
                     Libreria(tutte, archivio, aggiungi = { a ->
                         if (a !in home) { archivio.rimettiNellaHome(a); home = home + a; archivio.salvaOrdine(home) }
                     })
                 }
             }
-            // Puntini delle pagine, Cerca e Dock: sempre allo stesso posto (anche in modifica)
+        }
+        // Puntini, Cerca e Dock: in basso, fermi (anche in modifica); verso la Libreria scendono e spariscono
+        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().graphicsLayer {
+            translationY = versoLibreria * 260 * densita; alpha = 1f - versoLibreria
+        }) {
             Puntini(pagine, pagineApp + 2)
             // Continuità: l'ultima pagina arrivata dal PC, da continuare qui
             val dalPc = remember(versione, pagine.currentPage) { Continuita.ultimaDalPc(ctx) }
@@ -210,21 +256,23 @@ fun SchermataHome() {
                             .padding(horizontal = 16.dp, vertical = 7.dp))
                 }
             }
-            // «Cerca»; in modifica al suo posto «Fine» (niente si sposta)
+            // «Cerca» (tieni premuto: Appunti); in modifica al suo posto «Fine»
             Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                 Row(
-                    Modifier.vetro(16.dp, tinta = if (modifica) Tema.lime else Tema.superficie)
+                    Modifier.clip(RoundedCornerShape(16.dp)).background(if (modifica) Tema.lime else Color(0x33FFFFFF))
                         .combinedClickable(onClick = { if (modifica) modifica = false else scope.launch { pagine.animateScrollToPage(pagineApp + 1) } },
                             onLongClick = { Appunti.apri(ctx) })
-                        .padding(horizontal = if (modifica) 26.dp else 16.dp, vertical = 7.dp),
+                        .padding(horizontal = if (modifica) 26.dp else 14.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(if (modifica) "Fine" else "Cerca", style = stile.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                        color = if (modifica && Tema.solido) Color(0xFF141414) else if (Tema.chiaro) Tema.testo else Color.White))
+                    if (!modifica) Simbolo("M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14 M16 16l5 5", Color.White, 13, 2.2f)
+                    Text(if (modifica) " Fine " else " Cerca", style = stile.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        color = if (modifica) Color(0xFF141414) else Color.White))
                 }
             }
             Row(
-                Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp).fillMaxWidth().height(LATO_ICONA + 28.dp).vetro(32.dp, tinta = Tema.superficie),
+                Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp).fillMaxWidth().height(LATO_ICONA + 30.dp)
+                    .clip(RoundedCornerShape(36.dp)).background(Color(0x40FFFFFF)).border(0.5.dp, Color(0x40FFFFFF), RoundedCornerShape(36.dp)),
                 horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
             ) { dock.forEach { a -> IconaApp(a, archivio, conNome = false, modifica = false) } }
         }
@@ -316,7 +364,9 @@ fun IconaApp(
                         onLongClick = { if (aggiungi != null) aggiungi() else entraInModifica?.invoke() },
                     ) else Modifier),
             ) {
-                if (app.nostra != 0) Image(painterResource(app.nostra), app.nome, Modifier.size(lato))
+                if (app.nostra == R.drawable.icona_calendario) IconaCalendario(lato)
+                else if (app.nostra == R.drawable.icona_orologio) IconaOrologio(lato)
+                else if (app.nostra != 0) Image(painterResource(app.nostra), app.nome, Modifier.size(lato))
                 else Image(app.icona, app.nome, Modifier.size(lato))
             }
             if (modifica && togli != null) {
@@ -426,4 +476,38 @@ private fun Libreria(tutte: List<AppTelefono>, archivio: Archivio, aggiungi: (Ap
             }
         }
     }
+}
+
+
+/** L'icona del Calendario con il giorno di oggi, come su iPhone. */
+@Composable
+fun IconaCalendario(lato: androidx.compose.ui.unit.Dp) {
+    val oggi = Date()
+    Box(Modifier.size(lato).clip(RoundedCornerShape(lato * 0.23f)).background(Color.White), contentAlignment = Alignment.TopCenter) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(SimpleDateFormat("EEE", Locale.ITALIAN).format(oggi).uppercase().take(3), style = TextStyle(fontFamily = Tema.font, fontSize = (lato.value * 0.17f).sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFFF3B30)),
+                modifier = Modifier.padding(top = lato * 0.09f))
+            Text(SimpleDateFormat("d", Locale.ITALIAN).format(oggi), style = TextStyle(fontFamily = Tema.font, fontSize = (lato.value * 0.5f).sp, fontWeight = FontWeight.Light, color = Color(0xFF1C1C1E), lineHeight = (lato.value * 0.52f).sp))
+        }
+    }
+}
+
+/** L'icona dell'Orologio con le lancette che si muovono. */
+@Composable
+fun IconaOrologio(lato: androidx.compose.ui.unit.Dp) {
+    var ora by remember { mutableStateOf(java.util.Calendar.getInstance()) }
+    LaunchedEffect(Unit) { while (true) { ora = java.util.Calendar.getInstance(); kotlinx.coroutines.delay(1000) } }
+    Box { Image(painterResource(R.drawable.icona_orologio), null, Modifier.size(lato))
+    Canvas(Modifier.size(lato)) {
+        val c = Offset(size.width / 2, size.height / 2); val r = size.width * 0.4f
+        drawCircle(Color.White, r, c)
+        for (k in 0 until 12) { val a = Math.toRadians(k * 30.0); drawLine(Color(0xFF1C1C1E), Offset(c.x + (r * 0.84f * Math.sin(a)).toFloat(), c.y - (r * 0.84f * Math.cos(a)).toFloat()),
+            Offset(c.x + (r * 0.95f * Math.sin(a)).toFloat(), c.y - (r * 0.95f * Math.cos(a)).toFloat()), size.width * 0.018f) }
+        fun lancetta(gradi: Double, l: Float, w: Float, col: Color) { val a = Math.toRadians(gradi); drawLine(col, c, Offset(c.x + (r * l * Math.sin(a)).toFloat(), c.y - (r * l * Math.cos(a)).toFloat()), w, cap = StrokeCap.Round) }
+        val h = ora.get(java.util.Calendar.HOUR) ; val m = ora.get(java.util.Calendar.MINUTE); val sec = ora.get(java.util.Calendar.SECOND)
+        lancetta((h + m / 60.0) * 30, 0.55f, size.width * 0.045f, Color(0xFF1C1C1E))
+        lancetta((m + sec / 60.0) * 6, 0.8f, size.width * 0.035f, Color(0xFF1C1C1E))
+        lancetta(sec * 6.0, 0.85f, size.width * 0.015f, Color(0xFFFF9500))
+        drawCircle(Color(0xFFFF9500), size.width * 0.025f, c)
+    } }
 }

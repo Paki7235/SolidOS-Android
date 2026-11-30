@@ -85,8 +85,12 @@ class BloccoActivity : ComponentActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
         else @Suppress("DEPRECATION") window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        nascondiBarraSistema(this)
         setContent { SchermataBlocco(anteprima = false, sblocca = { entra() }, scorciatoia = { usa(it) }) }
     }
+
+    override fun onResume() { super.onResume(); StatoIsola.inAlto = true; nascondiBarraSistema(this) }
+    override fun onPause() { super.onPause(); StatoIsola.inAlto = false }
 
     private fun entra() {
         val kg = getSystemService(KeyguardManager::class.java)
@@ -107,7 +111,7 @@ class BloccoActivity : ComponentActivity() {
 }
 
 object Torcia {
-    private var accesa = false
+    var accesa = false; private set
     fun cambia(ctx: Context) {
         val cm = ctx.getSystemService(CameraManager::class.java)
         val id = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } ?: return
@@ -130,25 +134,36 @@ fun SchermataBlocco(anteprima: Boolean, scala: Float = 1f, sblocca: () -> Unit, 
     val d = { v: Float -> (v * scala).dp }
     Box(Modifier.fillMaxSize().background(Color.Black)
         .then(if (anteprima) Modifier else Modifier.pointerInput(Unit) {
-            detectVerticalDragGestures(onDragEnd = { if (trascina < -250f) sblocca(); trascina = 0f }) { _, y -> trascina = (trascina + y).coerceAtMost(0f) }
+            var inizioX = 0f; var inizioY = 0f; var giu = 0f
+            detectVerticalDragGestures(onDragStart = { inizioX = it.x; inizioY = it.y; giu = 0f },
+                onDragEnd = { if (trascina < -250f) sblocca(); if (giu > 120f && inizioY < 300f) { if (inizioX > size.width / 2) CentroControllo.apri(ctx) else CentroControllo.notifiche(ctx) }; trascina = 0f }) { _, y ->
+                giu += y; trascina = (trascina + y).coerceAtMost(0f) }
         })) {
         // Sfondo
         val sfondo = pref.bloccoSfondo
         val foto = remember(sfondo) {
             if (sfondo.startsWith("content")) runCatching { ctx.contentResolver.openInputStream(Uri.parse(sfondo))?.use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }) } }.getOrNull() else null
         }
-        if (foto != null) Image(foto.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Image(painterResource(when (sfondo) { "viva" -> R.drawable.sfondo_viva; "carta" -> R.drawable.sfondo_carta; "inchiostro" -> R.drawable.sfondo_inchiostro; else -> Tema.sfondoImmagine }),
-            null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (anteprima) {
+            if (foto != null) Image(foto.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Image(painterResource(when (sfondo) { "viva" -> R.drawable.sfondo_viva; "carta" -> R.drawable.sfondo_carta; "inchiostro" -> R.drawable.sfondo_inchiostro; else -> Tema.sfondoImmagine }),
+                null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else {
+            // foto spaziale: si muove con il telefono
+            val img = foto ?: remember(sfondo) { when (sfondo) { "viva" -> R.drawable.sfondo_viva; "carta" -> R.drawable.sfondo_carta; "inchiostro" -> R.drawable.sfondo_inchiostro; else -> null }
+                ?.let { android.graphics.BitmapFactory.decodeResource(ctx.resources, it) } }
+            SfondoVivo(img)
+            BarraStato()
+        }
 
-        Column(Modifier.fillMaxSize().then(if (anteprima) Modifier.padding(top = d(40f)) else Modifier.statusBarsPadding()).offset { IntOffset(0, (trascina * 0.6f).roundToInt()) }
+        Column(Modifier.fillMaxSize().then(if (anteprima) Modifier.padding(top = d(40f)) else Modifier.padding(top = 56.dp)).offset { IntOffset(0, (trascina * 0.6f).roundToInt()) }
             .alpha(1f + trascina / 900f), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(d(40f)))
             val data = SimpleDateFormat(if ("data" in pref.bloccoWidget) "EEEE d MMMM" else "EEE d MMM", Locale.ITALIAN).format(adesso)
             Text(data.replaceFirstChar { it.uppercase() }, style = stileBlocco.copy(fontSize = s(18f), fontWeight = FontWeight.Medium, color = colore.copy(alpha = 0.9f)))
             val ora = SimpleDateFormat("HH:mm", Locale.ITALIAN).format(adesso)
             when (pref.bloccoOrologio) {
-                "pieno" -> Text(ora, style = stileBlocco.copy(fontSize = s(96f), fontWeight = FontWeight.Black, letterSpacing = s(-4f), color = colore))
+                "pieno" -> Text(ora, style = stileBlocco.copy(fontSize = s(100f), fontWeight = FontWeight.SemiBold, letterSpacing = s(-3f), color = colore))
                 "righe" -> Text(ora.replace(":", "\n"), style = stileBlocco.copy(fontSize = s(120f), fontWeight = FontWeight.Black, letterSpacing = s(-6f), lineHeight = s(104f), color = colore), textAlign = TextAlign.Center)
                 else -> Text(ora, style = stileBlocco.copy(fontSize = s(104f), fontWeight = FontWeight.ExtraLight, letterSpacing = s(-6f), color = colore))
             }

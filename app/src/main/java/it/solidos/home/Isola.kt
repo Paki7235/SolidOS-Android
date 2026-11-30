@@ -71,6 +71,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.LifecycleService
+import androidx.lifecycle.lifecycleScope
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
@@ -99,11 +104,14 @@ object StatoIsola {
     // brevi: messaggio arrivato, copiato, Vicina, timer finito
     var breve by mutableStateOf<Breve?>(null)
     var aperta by mutableStateOf(false)
+    // true quando davanti c'è una schermata di SolidOS con la sua barra di stato: l'Isola sta in alto, dentro la barra
+    var inAlto by mutableStateOf(false)
 
     class Musica(val titolo: String, val artista: String, val copertina: ImageBitmap?, val suona: Boolean, val controller: MediaController?)
-    class Breve(val tipo: String, val testo: String, val apri: (() -> Unit)? = null, val quando: Long = System.currentTimeMillis())
+    class Breve(val tipo: String, val testo: String, val apri: (() -> Unit)? = null, val quando: Long = System.currentTimeMillis(),
+                val titolo: String = "", val icona: ImageBitmap? = null)
 
-    fun mostraBreve(tipo: String, testo: String, apri: (() -> Unit)? = null) { breve = Breve(tipo, testo, apri) }
+    fun mostraBreve(tipo: String, testo: String, apri: (() -> Unit)? = null, titolo: String = "", icona: ImageBitmap? = null) { breve = Breve(tipo, testo, apri, titolo = titolo, icona = icona) }
 }
 
 /** Il timer di SolidOS (Blocco, Isola, Cosa conta): uno solo, ricordato anche se l'app si chiude. */
@@ -168,7 +176,7 @@ class IsolaServizio : LifecycleService(), SavedStateRegistryOwner {
         registerReceiver(batteria, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         // gli appunti: su Android 8 e 9 si sentono sempre, dopo solo quando SolidOS è davanti
         val cm = getSystemService(ClipboardManager::class.java)
-        appunti = ClipboardManager.OnPrimaryClipChangedListener { if (Appunti.ricorda(this)) StatoIsola.mostraBreve("appunti", "Copiato") { Appunti.apri(this) } }
+        appunti = ClipboardManager.OnPrimaryClipChangedListener { if (Appunti.ricorda(this)) StatoIsola.mostraBreve("appunti", "Copiato", { Appunti.apri(this) }) }
         cm.addPrimaryClipChangedListener(appunti)
         mostra()
     }
@@ -189,6 +197,13 @@ class IsolaServizio : LifecycleService(), SavedStateRegistryOwner {
             PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = alto }   // sotto la barra di stato: lì i tocchi arrivano all'Isola
         if (Build.VERSION.SDK_INT >= 28) p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         runCatching { wm.addView(v, p); vista = v }
+        // in alto dentro la barra di SolidOS, sotto quella di Android nelle altre app
+        lifecycleScope.launch {
+            snapshotFlow { StatoIsola.inAlto }.collect { su ->
+                p.y = if (su) (resources.displayMetrics.density * 9).toInt() else alto
+                runCatching { wm.updateViewLayout(v, p) }
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -254,9 +269,15 @@ class AscoltaNotifiche : NotificationListenerService() {
             Notification.CATEGORY_CALL -> if (sbn.isOngoing) StatoIsola.chiamata = Triple(titolo.ifBlank { "Chiamata" }, if (n.`when` > 0) n.`when` else System.currentTimeMillis(), n.contentIntent)
             Notification.CATEGORY_NAVIGATION -> StatoIsola.navigazione = listOf(titolo, testo).filter { it.isNotBlank() }.joinToString(" · ") to n.contentIntent
             Notification.CATEGORY_MESSAGE -> if (sbn.packageName != packageName && System.currentTimeMillis() - sbn.postTime < 5000)
-                StatoIsola.mostraBreve("messaggio", if (testo.isNotBlank()) "$titolo: «$testo»" else titolo) { runCatching { n.contentIntent?.send() } }
+                StatoIsola.mostraBreve("messaggio", testo.ifBlank { titolo }, { runCatching { n.contentIntent?.send() } }, titolo = titolo, icona = iconaDi(sbn))
         }
     }
+    /** La foto di chi scrive, o l'icona dell'app. */
+    private fun iconaDi(sbn: StatusBarNotification): ImageBitmap? = runCatching {
+        val d = sbn.notification.getLargeIcon()?.loadDrawable(this) ?: packageManager.getApplicationIcon(sbn.packageName)
+        val b = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b); d.setBounds(0, 0, 96, 96); d.draw(c); b.asImageBitmap()
+    }.getOrNull()
+
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         when (sbn.notification.category) {
             Notification.CATEGORY_CALL -> StatoIsola.chiamata = null
@@ -296,10 +317,17 @@ fun Isola() {
         breve != null -> "breve"; s.chiamata != null -> "chiamata"; timer -> "timer"; caricaNuova != null -> "carica"
         s.navigazione != null -> "navigazione"; s.musica?.suona == true -> "musica"; else -> ""
     }
-    if (cosa == "") { if (s.aperta) s.aperta = false; Box(Modifier.size(1.dp)); return }
-    val aperta = s.aperta && cosa != ""
+    if (cosa == "") {
+        if (s.aperta) s.aperta = false
+        if (s.inAlto) Box(Modifier.padding(4.dp).size(118.dp, 34.dp).clip(RoundedCornerShape(17.dp)).background(Color.Black)
+            .pointerInput(Unit) { detectVerticalDragGestures { _, y -> if (y > 12) CentroControllo.apri(ctx) } })
+        else Box(Modifier.size(1.dp))
+        return
+    }
+    val aperta = (s.aperta || (cosa == "breve" && breve?.tipo == "messaggio")) && cosa != ""
     Box(Modifier.padding(4.dp).animateContentSize(elastico).clip(RoundedCornerShape(if (aperta) 34.dp else 20.dp)).background(Color.Black)
-        .combinedClickable(onClick = { s.aperta = !s.aperta; if (cosa == "breve") breve?.apri?.invoke() },
+        .pointerInput(Unit) { detectVerticalDragGestures { _, y -> if (y > 14) CentroControllo.apri(ctx) } }
+        .combinedClickable(onClick = { s.aperta = !s.aperta; if (cosa == "breve") { breve?.apri?.invoke(); s.breve = null; s.aperta = false } },
             onLongClick = { when (cosa) { "chiamata" -> runCatching { s.chiamata?.third?.send() }; "navigazione" -> runCatching { s.navigazione?.second?.send() }; else -> {} }; s.aperta = false })) {
         AnimatedContent(cosa to aperta, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "isola") { (c, grande) ->
             if (!grande) Row(Modifier.height(36.dp).widthIn(min = 120.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -344,7 +372,14 @@ fun Isola() {
                         Column(Modifier.padding(start = 12.dp)) { Text("In carica · ${caricaNuova?.first ?: 0}%", style = testoIsola.copy(fontSize = 16.sp)); TempoCarica() }
                     }
                     "navigazione" -> Text(s.navigazione!!.first, style = testoIsola.copy(fontSize = 17.sp), modifier = Modifier.clickable { s.aperta = false; runCatching { s.navigazione?.second?.send() } })
-                    else -> Text(breve?.testo ?: "", style = testoIsola.copy(fontSize = 15.sp))
+                    else -> if (breve?.tipo == "messaggio") Row(verticalAlignment = Alignment.CenterVertically) {
+                        // notifica live: chi scrive, il messaggio, «ora»
+                        if (breve.icona != null) Image(breve.icona, null, Modifier.size(42.dp).clip(CircleShape)) else Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF34C759)))
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Row { Text(breve.titolo, style = testoIsola.copy(fontSize = 15.sp), maxLines = 1, modifier = Modifier.weight(1f)); Text("ora", style = testoIsola.copy(color = Color(0xFF8E8E93), fontWeight = FontWeight.Normal)) }
+                            Text(breve.testo, style = testoIsola.copy(fontSize = 14.sp, fontWeight = FontWeight.Normal, color = Color(0xFFE5E5EA)), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    } else Text(breve?.testo ?: "", style = testoIsola.copy(fontSize = 15.sp))
                 }
             }
         }
