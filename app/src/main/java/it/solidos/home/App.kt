@@ -58,7 +58,8 @@ class Archivio(private val ctx: Context) {
 
     /** Le app di SolidOS dentro questa app, con la loro icona. */
     private val nostre = mapOf(Wallet::class.java.name to (R.drawable.icona_wallet to "Wallet"),
-        Promemoria::class.java.name to (R.drawable.icona_promemoria to "Promemoria"), Note::class.java.name to (R.drawable.icona_note to "Note"))
+        Promemoria::class.java.name to (R.drawable.icona_promemoria to "Promemoria"), Note::class.java.name to (R.drawable.icona_note to "Note"),
+        Documenti::class.java.name to (R.drawable.icona_documenti to "Documenti"), VicinaActivity::class.java.name to (R.drawable.icona_vicina to "Vicina"))
 
     fun tutte(): List<AppTelefono> {
         val intento = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)

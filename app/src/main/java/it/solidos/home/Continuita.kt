@@ -64,7 +64,7 @@ object Continuita {
 /** Ascolta il Solid ID (ogni pochi secondi) e le chiamate in arrivo. */
 class ContinuitaServizio : Service() {
     private val esecutore = Executors.newSingleThreadScheduledExecutor()
-    private var callback: TelephonyCallback? = null
+    private var callback: Any? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -79,7 +79,12 @@ class ContinuitaServizio : Service() {
 
     override fun onDestroy() {
         esecutore.shutdownNow()
-        callback?.let { getSystemService(TelephonyManager::class.java).unregisterTelephonyCallback(it) }
+        val tm = getSystemService(TelephonyManager::class.java)
+        when (val c = callback) {
+            is android.telephony.PhoneStateListener -> @Suppress("DEPRECATION") tm.listen(c, android.telephony.PhoneStateListener.LISTEN_NONE)
+            null -> {}
+            else -> if (Build.VERSION.SDK_INT >= 31) tm.unregisterTelephonyCallback(c as TelephonyCallback)
+        }
         super.onDestroy()
     }
 
@@ -126,8 +131,18 @@ class ContinuitaServizio : Service() {
 
     /** Quando il telefono squilla il PC lo dice (con il nome, se è in rubrica). */
     private fun ascoltaChiamate() {
-        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED || Build.VERSION.SDK_INT < 31) return
+        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return
         val tm = getSystemService(TelephonyManager::class.java)
+        if (Build.VERSION.SDK_INT < 31) {
+            // Android 8–11 (per esempio il Huawei P10 Lite)
+            @Suppress("DEPRECATION") val l = object : android.telephony.PhoneStateListener() {
+                @Deprecated("Android vecchio") override fun onCallStateChanged(stato: Int, numero: String?) {
+                    if (stato == TelephonyManager.CALL_STATE_RINGING) Continuita.invia(this@ContinuitaServizio, "chiamata", "Chiamata in arrivo", JSONObject())
+                }
+            }
+            @Suppress("DEPRECATION") tm.listen(l, android.telephony.PhoneStateListener.LISTEN_CALL_STATE)
+            callback = l; return
+        }
         val cb = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
             override fun onCallStateChanged(stato: Int) {
                 if (stato != TelephonyManager.CALL_STATE_RINGING) return

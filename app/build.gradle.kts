@@ -13,7 +13,7 @@ android {
 
     defaultConfig {
         applicationId = "it.solidos.home"
-        minSdk = 29
+        minSdk = 26
         targetSdk = 35
         versionCode = numeroVersione
         versionName = System.getenv("SOLIDOS_NOME_VERSIONE") ?: "sviluppo"
@@ -48,6 +48,8 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
+    lint { checkOnly += "NewApi"; abortOnError = false; checkDependencies = false }
+    packaging { resources { excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/versions/**", "module-info.class") } }
 }
 
 dependencies {
@@ -62,4 +64,7 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("com.google.zxing:core:3.5.3")       // codici a barre e QR del Wallet
+    // Documenti: i file vecchi di Office (.doc .xls .ppt), letti con Apache POI
+    implementation("org.apache.poi:poi:5.2.5")
+    implementation("org.apache.poi:poi-scratchpad:5.2.5")
 }
