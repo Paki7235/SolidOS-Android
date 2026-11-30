@@ -238,6 +238,7 @@ class SchermoChiamata : ComponentActivity() {
     inner class Ponte {
         @JavascriptInterface fun evento(nome: String, dati: String) = runOnUiThread { evento(nome, runCatching { JSONObject(dati) }.getOrDefault(JSONObject())) }
         @JavascriptInterface fun pronta() {}
+        @JavascriptInterface fun altoparlante(si: Boolean) = runOnUiThread { getSystemService(AudioManager::class.java).isSpeakerphoneOn = si }
     }
 
     private fun evento(nome: String, d: JSONObject) {
@@ -357,5 +358,4 @@ private fun SchermataVideochiamate() {
         Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0xFF1C1C1E)), contentAlignment = Alignment.Center) {
             Simbolo(if (video) "M3 7h12v10H3z M15 11l6-4v10l-6-4z" else "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z", verde, 18, 2f) }
     }
-    @Suppress("UNUSED_EXPRESSION") Modifier.width(0.dp)
 }

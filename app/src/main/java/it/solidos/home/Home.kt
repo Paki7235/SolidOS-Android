@@ -112,6 +112,7 @@ class Home : ComponentActivity() {
     // Android 10+ lascia leggere gli appunti solo all'app davanti: la Home li prende qui
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) nascondiBarraSistema(this)
         if (hasFocus && Appunti.ricorda(this)) StatoIsola.mostraBreve("appunti", "Copiato", { Appunti.apri(this) })
     }
 

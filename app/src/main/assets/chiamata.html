@@ -49,6 +49,10 @@
   #avviso.visibile { opacity:1; }
   #muto-remoto { display:none; position:absolute; left:24px; bottom:34px; z-index:4; font-size:13px; color:var(--sec); align-items:center; gap:6px; }
   body.remoto-muto #muto-remoto { display:flex; }
+  @media (max-width: 600px) {
+    #locale { width:112px; right:12px; top:12px; }
+    #barra { gap:10px; padding:10px 12px; bottom:22px; } .tasto { width:52px; height:52px; }
+  }
 </style>
 </head>
 <body class="inattiva">
@@ -76,8 +80,14 @@
   <button class="tasto" id="camera" title="Videocamera">
     <svg viewBox="0 0 24 24"><path d="m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 11"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>
   </button>
-  <button class="tasto" id="schermo" title="Condividi lo schermo">
-    <svg viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>
+  <button class="tasto" id="gira" title="Cambia fotocamera">
+    <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3"/><path d="M18 3v4h-4"/><path d="M20 12a8 8 0 0 1-14 5.3"/><path d="M6 21v-4h4"/></svg>
+  </button>
+  <button class="tasto" id="altoparlante" title="Altoparlante">
+    <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/></svg>
+  </button>
+  <button class="tasto" id="schermo" title="Condividi lo schermo" style="display:none">
+    <svg viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/></svg>
   </button>
   <button class="tasto rosso" id="chiudi" title="Chiudi la chiamata">
     <svg viewBox="0 0 24 24"><path d="M10.1 13.9a14 14 0 0 0 3.7 2.6l1.6-1.6a1 1 0 0 1 1-.25 11 11 0 0 0 3.5.56 1 1 0 0 1 1 1V19a1 1 0 0 1-1 1A17 17 0 0 1 3 3.9a1 1 0 0 1 1-1h2.9a1 1 0 0 1 1 1 11 11 0 0 0 .56 3.5 1 1 0 0 1-.25 1l-1.6 1.6" transform="rotate(135 12 12)"/></svg>
@@ -390,6 +400,26 @@ $("schermo").onclick = async () => {
     } catch (e) { return; }
   }
   aggiornaTasti(); mandaStato();
+};
+
+// ── solo sul telefono: fotocamera davanti/dietro e altoparlante ──
+let davanti = true, altoparlante = true;
+$("gira").onclick = async () => {
+  if (!pc || !videoAcceso) return;
+  try {
+    davanti = !davanti;
+    const v = await navigator.mediaDevices.getUserMedia({ video: { facingMode: davanti ? "user" : "environment", width: { ideal: 1280 }, height: { ideal: 720 } } });
+    const t = v.getVideoTracks()[0];
+    flussoLocale.getVideoTracks().forEach(x => { x.stop(); flussoLocale.removeTrack(x); });
+    flussoLocale.addTrack(t);
+    await pc.getTransceivers()[1].sender.replaceTrack(t);
+    $("locale").srcObject = flussoLocale; $("locale").style.transform = davanti ? "scaleX(-1)" : "none";
+  } catch (e) { avviso(T("Videocamera non disponibile")); }
+};
+$("altoparlante").onclick = () => {
+  altoparlante = !altoparlante;
+  if (solidos && solidos.altoparlante) solidos.altoparlante(altoparlante);
+  $("altoparlante").classList.toggle("spento", !altoparlante);
 };
 
 function adatta() {

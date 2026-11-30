@@ -305,6 +305,27 @@
             </intent-filter>
         </activity>
 
+        <!-- App di SolidOS: Calcolatrice, Orologio, Registratore, Meteo -->
+        <activity android:name=".Calcolatrice" android:exported="true" android:label="Calcolatrice" android:icon="@drawable/icona_calcolatrice"
+            android:taskAffinity="it.solidos.calcolatrice" android:theme="@style/Tema.SolidOS" android:configChanges="orientation|screenSize">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity>
+        <activity android:name=".Orologio" android:exported="true" android:label="Orologio" android:icon="@drawable/icona_orologio"
+            android:taskAffinity="it.solidos.orologio" android:theme="@style/Tema.SolidOS">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity>
+        <activity android:name=".Registratore" android:exported="true" android:label="Registratore" android:icon="@drawable/icona_registratore"
+            android:taskAffinity="it.solidos.registratore" android:theme="@style/Tema.SolidOS">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity>
+        <activity android:name=".AppMeteo" android:exported="true" android:label="Meteo" android:icon="@drawable/icona_meteo"
+            android:taskAffinity="it.solidos.appmeteo" android:theme="@style/Tema.SolidOS">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity>
+        <activity android:name=".SvegliaSuona" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:launchMode="singleTask"
+            android:excludeFromRecents="true" android:taskAffinity="it.solidos.sveglia" android:theme="@style/Tema.SolidOS" />
+        <receiver android:name=".SvegliaArriva" android:exported="false" />
+
         <!-- Fotocamera -->
         <activity android:name=".Fotocamera" android:exported="true" android:label="Fotocamera" android:icon="@drawable/icona_fotocamera"
             android:taskAffinity="it.solidos.fotocamera" android:theme="@style/Tema.SolidOS" android:configChanges="orientation|screenSize|screenLayout">

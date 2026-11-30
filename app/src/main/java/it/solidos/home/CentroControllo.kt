@@ -90,6 +90,7 @@ class CentroControllo : ComponentActivity() {
         setContent { ToccoSolidOS { SchermataCentro { finish(); overridePendingTransition(0, android.R.anim.fade_out) } } }
     }
     override fun onResume() { super.onResume(); StatoIsola.inAlto = true; nascondiBarraSistema(this) }
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) nascondiBarraSistema(this) }
     override fun onPause() { super.onPause(); StatoIsola.inAlto = false }
 
     companion object {
@@ -117,6 +118,16 @@ class RiquadroCentro : TileService() {
 
 /** Nasconde la barra di stato di Android: al suo posto c'è quella di SolidOS, con l'Isola. */
 fun nascondiBarraSistema(a: Activity) {
+    // Android 8 e 9 (come il P10 Lite): schermo intero «vero», che non torna quando si apre
+    // la tastiera o una finestra; dopo, il modo nuovo
+    if (Build.VERSION.SDK_INT < 30) {
+        @Suppress("DEPRECATION")
+        a.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        @Suppress("DEPRECATION")
+        a.window.decorView.systemUiVisibility = a.window.decorView.systemUiVisibility or android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        return
+    }
     val c = androidx.core.view.WindowCompat.getInsetsController(a.window, a.window.decorView)
     c.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     c.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
@@ -325,6 +336,13 @@ private fun livelloBatteria(ctx: Context) = "${ctx.getSystemService(BatteryManag
  * al posto di quella di Android.
  */
 open class AttivitaSolidOS : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // la tastiera si apre solo quando tocchi un campo (su Android 8 si apriva da sola)
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        nascondiBarraSistema(this)
+    }
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) nascondiBarraSistema(this) }
     override fun onResume() { super.onResume(); nascondiBarraSistema(this); StatoIsola.inAlto = true }
     override fun onPause() { super.onPause(); StatoIsola.inAlto = false }
     fun conBarra(sfondo: () -> Color = { Tema.sfondo }, testo: () -> Color = { Tema.testo }, contenuto: @Composable () -> Unit) = setContent { ToccoSolidOS {
