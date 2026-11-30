@@ -21,5 +21,5 @@ class Preferenze(ctx: Context) {
         get() = s("blocco_widget", "batteria,evento").split(",").filter { it.isNotBlank() }
         set(v) = salva("blocco_widget", v.joinToString(","))
     var bloccoSinistra: String get() = s("blocco_sx", "torcia"); set(v) = salva("blocco_sx", v)              // torcia | fotocamera | telefono | nessuna
-    var bloccoDestra: String get() = s("blocco_dx", "fotocamera"); set(v) = salva("blocco_dx", v)
+    var bloccoDestra: String get() = s("blocco_dx", "timer"); set(v) = salva("blocco_dx", v)
 }

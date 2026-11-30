@@ -23,6 +23,11 @@
     <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
     <uses-permission android:name="android.permission.WRITE_SYNC_SETTINGS" />
     <uses-permission android:name="android.permission.READ_SYNC_STATS" />
+    <!-- Isola dinamica: timer esatto e Full immersione da «Cosa conta» -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
 
     <!-- La Libreria app vede le app che si possono aprire -->
@@ -239,6 +244,18 @@
         <receiver android:name=".Avvio" android:exported="true">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
         </receiver>
+        <!-- Isola dinamica -->
+        <service android:name=".IsolaServizio" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Isola dinamica sopra le app" />
+        </service>
+        <service android:name=".AscoltaNotifiche" android:exported="true" android:label="Isola dinamica di SolidOS"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+        </service>
+        <receiver android:name=".FineTimer" android:exported="false" />
+        <activity android:name=".AppuntiActivity" android:exported="false" android:label="Appunti" android:excludeFromRecents="true"
+            android:taskAffinity="it.solidos.appunti" android:theme="@style/Tema.SolidOS.Foglio" />
+
         <!-- Il Solid ID come account di Android, con contatti e calendari sincronizzati -->
         <service android:name=".AutenticatoreServizio" android:exported="true">
             <intent-filter><action android:name="android.accounts.AccountAuthenticator" /></intent-filter>

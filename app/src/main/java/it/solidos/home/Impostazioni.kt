@@ -180,7 +180,7 @@ fun SchermataImpostazioni(iniziale: String) {
         if (pagina != "") {
             Text("‹ Impostazioni", style = testo.copy(fontSize = 16.sp, color = Imp.testo2), modifier = Modifier.clickable { pagina = "" }.padding(vertical = 6.dp))
         }
-        Text(sezione?.nome ?: when (pagina) { "aspetto" -> "Veste e sfondo"; "blocco" -> "Schermata di blocco"; "dispositivi" -> "Solid ID"; "livello" -> "Livello"; else -> "Impostazioni" },
+        Text(sezione?.nome ?: when (pagina) { "aspetto" -> "Veste e sfondo"; "blocco" -> "Schermata di blocco"; "isola" -> "Isola dinamica"; "dispositivi" -> "Solid ID"; "livello" -> "Livello"; else -> "Impostazioni" },
             style = testo.copy(fontSize = 36.sp, fontWeight = FontWeight.Medium, letterSpacing = (-1).sp))
         Spacer(Modifier.height(18.dp))
         when {
@@ -193,6 +193,7 @@ fun SchermataImpostazioni(iniziale: String) {
             }
             pagina == "aspetto" -> PaginaAspetto()
             pagina == "blocco" -> PaginaBlocco()
+            pagina == "isola" -> PaginaIsola()
             pagina == "dispositivi" -> PaginaDispositivi()
             pagina == "livello" -> {
                 Gruppo(listOf("Base" to "Le impostazioni essenziali", "Avanzato" to "Più controlli e personalizzazioni", "Esperto" to "Opzioni tecniche e diagnostica").mapIndexed { n, (t, _) ->
@@ -318,6 +319,31 @@ private fun PaginaAspetto() {
 // ── Schermata di blocco: orologio, colore, sfondo, widget e scorciatoie ─────
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+private fun PaginaIsola() {
+    val ctx = LocalContext.current
+    var giro by remember { mutableIntStateOf(0) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { } }
+    @Suppress("UNUSED_VARIABLE") val g = giro
+    val attiva = IsolaServizio.attiva(ctx)
+    val sopra = Settings.canDrawOverlays(ctx)
+    val notifiche = AscoltaNotifiche.permesso(ctx)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Gruppo(listOf(
+            Voce("Isola dinamica", "M7 9h10a3 3 0 0 1 0 6H7a3 3 0 0 1 0-6z", interruttore = attiva && sopra) {
+                if (!sopra) ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.packageName)))
+                IsolaServizio.imposta(ctx, !(attiva && sopra) || !sopra); giro++ },
+            Voce("Chiamate, musica, navigatore e messaggi", "M4 5h16v11H9l-5 4z", if (notifiche) "Attivo" else "Da attivare") {
+                ctx.startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); giro++ },
+            Voce("Appunti", "M8 4h8v3H8z M6 6H5v15h14V6h-1", "Cronologia") { Appunti.apri(ctx) },
+        ))
+        Text("L'Isola è la pillola nera in alto: si allarga quando c'è una chiamata, la musica, un timer, la ricarica, le indicazioni del navigatore, un messaggio o qualcosa che hai copiato. Toccala per aprirla, tieni premuto per andare all'app. Per chiamate, musica e messaggi delle altre app serve l'accesso alle notifiche (le notifiche restano sul telefono).",
+            style = testo.copy(fontSize = 13.sp, color = Imp.testo2), modifier = Modifier.padding(start = 4.dp))
+    }
+    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1500); giro++ } }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun PaginaBlocco() {
     val ctx = LocalContext.current
     val pref = remember { Preferenze(ctx) }
@@ -370,7 +396,7 @@ private fun PaginaBlocco() {
             giro++
         }
     })
-    val scorciatoie = listOf("torcia" to "Torcia", "fotocamera" to "Fotocamera", "telefono" to "Telefono", "nessuna" to "Nessuna")
+    val scorciatoie = listOf("torcia" to "Torcia", "timer" to "Timer", "fotocamera" to "Fotocamera", "telefono" to "Telefono", "nessuna" to "Nessuna")
     Scelte("Tasto a sinistra", scorciatoie, pref.bloccoSinistra) { pref.bloccoSinistra = it }
     Scelte("Tasto a destra", scorciatoie, pref.bloccoDestra) { pref.bloccoDestra = it }
     Spacer(Modifier.height(30.dp))

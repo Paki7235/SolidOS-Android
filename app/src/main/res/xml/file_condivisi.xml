@@ -2,5 +2,6 @@
 <paths>
     <files-path name="documenti" path="Documenti/" />
     <files-path name="ricevuti" path="Ricevuti/" />
+    <files-path name="appunti" path="appunti/" />
     <cache-path name="cache" path="." />
 </paths>

@@ -40,6 +40,7 @@ object Catalogo {
             "M3 5h18v12H3z M8 21h8 M12 17v4", listOf(
                 Opzione("Veste e sfondo", "Aurora, Prisma o Prisma Notte: colori, sfondo e pannelli di tutto il telefono", "solidos:aspetto", parole = "tema colori temi sfondo home"),
                 Opzione("Schermata di blocco", "Orologio, colore, sfondo, widget e scorciatoie", "solidos:blocco", parole = "blocco orologio scorciatoie"),
+                Opzione("Isola dinamica", "Chiamate, musica, timer, ricarica e notifiche in alto", "solidos:isola", parole = "isola dinamica notch pillola musica timer appunti"),
                 Opzione("Luminosità e schermo", "Luminosità automatica, timeout, rotazione, frequenza", Settings.ACTION_DISPLAY_SETTINGS, parole = "luminosita timeout hz frequenza rotazione"),
                 Opzione("Tema scuro", "Chiaro, scuro o automatico in base all'ora", "android.settings.DARK_THEME_SETTINGS"),
                 Opzione("Luce notturna", "Filtro luce blu e temperatura dei colori", "android.settings.NIGHT_DISPLAY_SETTINGS", parole = "luce blu lettura occhi"),

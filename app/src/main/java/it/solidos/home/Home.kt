@@ -100,8 +100,15 @@ class Home : ComponentActivity() {
         barre()
         ControlloAggiornamenti.pianifica(this)
         BloccoServizio.avviaSeAttivo(this)
+        IsolaServizio.avvia(this)
         Continuita.avvia(this)
         setContent { SchermataHome() }
+    }
+
+    // Android 10+ lascia leggere gli appunti solo all'app davanti: la Home li prende qui
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && Appunti.ricorda(this)) StatoIsola.mostraBreve("appunti", "Copiato") { Appunti.apri(this) }
     }
 
     override fun onResume() {
@@ -153,14 +160,16 @@ fun SchermataHome() {
     // pagine: la prima con i widget, poi 24 app per pagina, in fondo la Libreria
     val perPagina = { p: Int -> if (p == 0) COLONNE * RIGHE_PRIMA else COLONNE * RIGHE }
     val pagineApp = 1 + maxOf(0, (home.size - COLONNE * RIGHE_PRIMA + COLONNE * RIGHE - 1) / (COLONNE * RIGHE))
-    val pagine = rememberPagerState { pagineApp + 1 }
+    val pagine = rememberPagerState(initialPage = 1) { pagineApp + 2 }
     val scope = rememberCoroutineScope()
 
     Box(Modifier.fillMaxSize()) {
         Image(painterResource(Tema.sfondoImmagine), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            HorizontalPager(pagine, Modifier.weight(1f).fillMaxWidth(), userScrollEnabled = true) { p ->
-                if (p < pagineApp) {
+            HorizontalPager(pagine, Modifier.weight(1f).fillMaxWidth(), userScrollEnabled = true) { q ->
+                val p = q - 1
+                if (q == 0) PaginaCosaConta()
+                else if (p < pagineApp) {
                     val inizio = if (p == 0) 0 else COLONNE * RIGHE_PRIMA + (p - 1) * COLONNE * RIGHE
                     val fine = minOf(home.size, inizio + perPagina(p))
                     Column(Modifier.fillMaxSize()
@@ -168,7 +177,7 @@ fun SchermataHome() {
                         if (p == 0) {
                             Row(Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                 WidgetOggi(Modifier.weight(1f))
-                                WidgetBatteria(Modifier.weight(1f))
+                                WidgetMeteo(Modifier.weight(1f))
                             }
                         } else Spacer(Modifier.height(14.dp))
                         Griglia(
@@ -189,7 +198,7 @@ fun SchermataHome() {
                 }
             }
             // Puntini delle pagine, Cerca e Dock: sempre allo stesso posto (anche in modifica)
-            Puntini(pagine, pagineApp + 1)
+            Puntini(pagine, pagineApp + 2)
             // Continuità: l'ultima pagina arrivata dal PC, da continuare qui
             val dalPc = remember(versione, pagine.currentPage) { Continuita.ultimaDalPc(ctx) }
             if (dalPc != null && !modifica) {
@@ -205,7 +214,8 @@ fun SchermataHome() {
             Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                 Row(
                     Modifier.vetro(16.dp, tinta = if (modifica) Tema.lime else Tema.superficie)
-                        .clickable { if (modifica) modifica = false else scope.launch { pagine.animateScrollToPage(pagineApp) } }
+                        .combinedClickable(onClick = { if (modifica) modifica = false else scope.launch { pagine.animateScrollToPage(pagineApp + 1) } },
+                            onLongClick = { Appunti.apri(ctx) })
                         .padding(horizontal = if (modifica) 26.dp else 16.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

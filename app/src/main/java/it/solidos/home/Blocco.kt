@@ -166,10 +166,34 @@ fun SchermataBlocco(anteprima: Boolean, scala: Float = 1f, sblocca: () -> Unit, 
         }
         // Scorciatoie e invito a entrare
         Box(Modifier.fillMaxSize().then(if (anteprima) Modifier.padding(bottom = d(20f)) else Modifier.navigationBarsPadding()), contentAlignment = Alignment.BottomCenter) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = d(36f), vertical = d(26f)), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Tasto(pref.bloccoSinistra, d) { scorciatoia(pref.bloccoSinistra) }
-                Text("Scorri in su per entrare", style = stileBlocco.copy(fontSize = s(13f), color = Color.White.copy(alpha = 0.75f)))
-                Tasto(pref.bloccoDestra, d) { scorciatoia(pref.bloccoDestra) }
+            var sceltaTimer by remember { mutableStateOf(false) }
+            val usaTasto = { cosa: String -> if (cosa == "timer" && !anteprima) { if (TimerSolid.fine > System.currentTimeMillis()) TimerSolid.ferma(ctx) else sceltaTimer = true } else scorciatoia(cosa) }
+            // in carica: quanto manca, come sul telefono del video
+            var inCarica by remember { mutableStateOf<Int?>(null) }
+            LaunchedEffect(Unit) { while (true) {
+                val st = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                val carica = st?.getIntExtra(BatteryManager.EXTRA_STATUS, -1).let { it == BatteryManager.BATTERY_STATUS_CHARGING || it == BatteryManager.BATTERY_STATUS_FULL }
+                inCarica = if (carica) Carica.minutiAllaFine(ctx) ?: -1 else null
+                delay(30_000) } }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (sceltaTimer) Row(Modifier.padding(bottom = d(10f)).background(Color(0x55000000), RoundedCornerShape(d(22f))).padding(d(6f)), horizontalArrangement = Arrangement.spacedBy(d(4f))) {
+                    listOf(1, 3, 5, 10, 15, 30).forEach { m ->
+                        Text("$m′", style = stileBlocco.copy(fontSize = s(15f), fontWeight = FontWeight.SemiBold),
+                            modifier = Modifier.background(Color(0x33FFFFFF), CircleShape).clickable { TimerSolid.avvia(ctx, m); sceltaTimer = false }.padding(horizontal = d(12f), vertical = d(9f)))
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = d(36f), vertical = d(26f)), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Tasto(pref.bloccoSinistra, d) { usaTasto(pref.bloccoSinistra) }
+                    val c = inCarica
+                    if (c != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Simbolo("M13 2L4 14h7l-1 8 9-12h-7z", Color.White, 14, 2f)
+                            Text(" " + if (c > 0) Carica.testo(c) else if (c == 0) "Carica completa" else "In carica", style = stileBlocco.copy(fontSize = s(15f), fontWeight = FontWeight.SemiBold))
+                        }
+                        if (c > 0) Text("alla carica completa", style = stileBlocco.copy(fontSize = s(12f), color = Color.White.copy(alpha = 0.75f)))
+                    } else Text("Scorri in su per entrare", style = stileBlocco.copy(fontSize = s(13f), color = Color.White.copy(alpha = 0.75f)))
+                    Tasto(pref.bloccoDestra, d) { usaTasto(pref.bloccoDestra) }
+                }
             }
         }
     }
@@ -184,6 +208,16 @@ private fun Pillola(t: String, s: (Float) -> androidx.compose.ui.unit.TextUnit, 
 @Composable
 private fun Tasto(cosa: String, d: (Float) -> androidx.compose.ui.unit.Dp, tocca: () -> Unit) {
     if (cosa == "nessuna") { Spacer(Modifier.size(d(52f))); return }
+    if (cosa == "timer") {
+        var ora by remember { mutableStateOf(System.currentTimeMillis()) }
+        LaunchedEffect(Unit) { while (true) { ora = System.currentTimeMillis(); delay(500) } }
+        val va = TimerSolid.fine > ora
+        Box(Modifier.size(d(52f)).background(if (va) Color(0x66FF9F0A) else Color(0x40FFFFFF), CircleShape).clickable { tocca() }, contentAlignment = Alignment.Center) {
+            if (va) Text(TimerSolid.testo(), style = stileBlocco.copy(fontSize = (13 * d(1f).value).sp, fontWeight = FontWeight.SemiBold))
+            else Simbolo("M10 3h4 M12 8v5l3 2 M12 5a8 8 0 1 0 0 16a8 8 0 0 0 0-16z", Color.White, (22 * (d(1f).value)).roundToInt().coerceAtLeast(10), 1.8f)
+        }
+        return
+    }
     Box(Modifier.size(d(52f)).background(Color(0x40FFFFFF), CircleShape).clickable { tocca() }, contentAlignment = Alignment.Center) {
         Simbolo(when (cosa) {
             "torcia" -> "M8 2h8v5l-2 4v11h-4V11L8 7z M8 6h8"
@@ -226,5 +260,5 @@ class BloccoServizio : Service() {
 
 /** All'accensione del telefono si riavvia il servizio della schermata di blocco. */
 class Avvio : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, intent: Intent) { BloccoServizio.avviaSeAttivo(ctx); Continuita.avvia(ctx) }
+    override fun onReceive(ctx: Context, intent: Intent) { BloccoServizio.avviaSeAttivo(ctx); Continuita.avvia(ctx); IsolaServizio.avvia(ctx) }
 }
