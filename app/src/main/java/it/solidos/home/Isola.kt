@@ -156,6 +156,10 @@ class IsolaServizio : LifecycleService(), SavedStateRegistryOwner {
     private var appunti: ClipboardManager.OnPrimaryClipChangedListener? = null
     // le videochiamate in arrivo (Solid ID in tempo reale)
     private val chiamate by lazy { AscoltaChiamate(applicationContext) }
+    // Dov'è: comandi a distanza e posizione
+    private val trova by lazy { AscoltaTrova(applicationContext) }
+    // telefono smarrito: la sua schermata torna davanti a ogni accensione
+    private val schermo = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { Trova.mostraSmarrito(c) } }
 
     private val batteria = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -173,15 +177,21 @@ class IsolaServizio : LifecycleService(), SavedStateRegistryOwner {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("isola", "Isola dinamica", NotificationManager.IMPORTANCE_MIN))
         val n = Notification.Builder(this, "isola").setSmallIcon(R.drawable.ic_logo).setContentTitle("Isola dinamica attiva").build()
-        if (Build.VERSION.SDK_INT >= 34) startForeground(9, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(9, n)
+        val posizione = checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+            checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (Build.VERSION.SDK_INT >= 34) startForeground(9, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or (if (posizione) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0))
+        else if (Build.VERSION.SDK_INT >= 29) startForeground(9, n, if (posizione) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
+        else startForeground(9, n)
+        registerReceiver(schermo, IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) })
         TimerSolid.carica(this)
         registerReceiver(batteria, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         // gli appunti: su Android 8 e 9 si sentono sempre, dopo solo quando SolidOS è davanti
         val cm = getSystemService(ClipboardManager::class.java)
         appunti = ClipboardManager.OnPrimaryClipChangedListener { if (Appunti.ricorda(this)) StatoIsola.mostraBreve("appunti", "Copiato", { Appunti.apri(this) }) }
         cm.addPrimaryClipChangedListener(appunti)
-        mostra()
-        if (SolidId(this).collegato) chiamate.avvia()
+        if (IsolaServizio.attiva(this)) mostra()
+        if (SolidId(this).collegato) { chiamate.avvia(); trova.avvia() }
+        Trova.mostraSmarrito(this)
     }
 
     private fun mostra() {
@@ -210,7 +220,8 @@ class IsolaServizio : LifecycleService(), SavedStateRegistryOwner {
     }
 
     override fun onDestroy() {
-        chiamate.ferma()
+        chiamate.ferma(); trova.ferma()
+        runCatching { unregisterReceiver(schermo) }
         runCatching { unregisterReceiver(batteria) }
         appunti?.let { getSystemService(ClipboardManager::class.java).removePrimaryClipChangedListener(it) }
         vista?.let { runCatching { getSystemService(WindowManager::class.java).removeView(it) } }
@@ -221,10 +232,11 @@ class IsolaServizio : LifecycleService(), SavedStateRegistryOwner {
         fun attiva(ctx: Context) = ctx.getSharedPreferences("solidos", Context.MODE_PRIVATE).getBoolean("isola", true)
         fun imposta(ctx: Context, si: Boolean) {
             ctx.getSharedPreferences("solidos", Context.MODE_PRIVATE).edit().putBoolean("isola", si).apply()
-            if (si) avvia(ctx) else ctx.stopService(Intent(ctx, IsolaServizio::class.java))
+            ctx.stopService(Intent(ctx, IsolaServizio::class.java)); avvia(ctx)
         }
         fun avvia(ctx: Context) {
-            if (attiva(ctx) && Settings.canDrawOverlays(ctx)) runCatching { ctx.startForegroundService(Intent(ctx, IsolaServizio::class.java)) }
+            // gira anche senza Isola se c'è il Solid ID: serve a Dov'è e alle videochiamate in arrivo
+            if ((attiva(ctx) && Settings.canDrawOverlays(ctx)) || SolidId(ctx).collegato) runCatching { ctx.startForegroundService(Intent(ctx, IsolaServizio::class.java)) }
         }
     }
 }

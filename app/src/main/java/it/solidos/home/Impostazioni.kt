@@ -462,6 +462,22 @@ private fun PaginaDispositivi() {
             }))
             Text("Contatti e calendari del Solid ID sono nelle app Contatti e Calendario (account «Solid ID»); promemoria e note nelle app Promemoria e Note. Passano da soli tra questo telefono, il PC e gli altri dispositivi.",
                 style = testo.copy(fontSize = 13.sp, color = Imp.testo2), modifier = Modifier.padding(start = 4.dp))
+            // Dov'è: trova il mio telefono, come su iPhone
+            var trova by remember { mutableStateOf(Trova.attivo(ctx)) }
+            val admin = Trova.amministratoreAttivo(ctx)
+            val posizione = ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            Text("DOV'È", style = testo.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Imp.testo2, letterSpacing = 0.5.sp), modifier = Modifier.padding(start = 4.dp, top = 8.dp))
+            Gruppo(listOf(
+                Voce("Trova il mio telefono", "M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z M12 7a2 2 0 1 0 0 4a2 2 0 0 0 0-4z", interruttore = trova) { trova = !trova; Trova.imposta(ctx, trova) },
+                Voce("Posizione precisa", "M3 11l18-8-8 18-2-8z", if (posizione) "Attiva" else "Da attivare") {
+                    (ctx as? ComponentActivity)?.requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 6)
+                    if (posizione && Build.VERSION.SDK_INT >= 29) ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) },
+                Voce("Blocco e inizializzazione a distanza", "M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4", if (admin) "Attivo" else "Da attivare") {
+                    (ctx as? ComponentActivity)?.let { Trova.chiediAmministratore(it) } },
+                Voce("Apri Dov'è", "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14", "") { ctx.startActivity(Intent(ctx, Dove::class.java)) },
+            ))
+            Text("Con Trova il mio telefono, dal PC o da un altro telefono con il tuo Solid ID puoi vedere dov'è, farlo suonare anche in silenzioso, bloccarlo con un messaggio (si sblocca solo con la password del Solid ID) e, se serve, cancellarlo. Per la posizione anche a telefono in tasca scegli «Consenti sempre» nei permessi della posizione.",
+                style = testo.copy(fontSize = 13.sp, color = Imp.testo2), modifier = Modifier.padding(start = 4.dp))
             Text("DISPOSITIVI", style = testo.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Imp.testo2, letterSpacing = 0.5.sp), modifier = Modifier.padding(start = 4.dp, top = 8.dp))
             Gruppo(dispositivi.map { d ->
                 val questo = d.optString("id") == id.dispositivo

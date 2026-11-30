@@ -61,7 +61,8 @@ class Archivio(private val ctx: Context) {
         Promemoria::class.java.name to (R.drawable.icona_promemoria to "Promemoria"), Note::class.java.name to (R.drawable.icona_note to "Note"),
         Documenti::class.java.name to (R.drawable.icona_documenti to "Documenti"), VicinaActivity::class.java.name to (R.drawable.icona_vicina to "Vicina"),
         Fotocamera::class.java.name to (R.drawable.icona_fotocamera to "Fotocamera"), Messaggi::class.java.name to (R.drawable.icona_messaggi to "Messaggi"),
-        Videochiamate::class.java.name to (R.drawable.icona_videochiamate to "Videochiamate"))
+        Videochiamate::class.java.name to (R.drawable.icona_videochiamate to "Videochiamate"),
+        Dove::class.java.name to (R.drawable.icona_dove to "Dov'è"))
 
     fun tutte(): List<AppTelefono> {
         val intento = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)

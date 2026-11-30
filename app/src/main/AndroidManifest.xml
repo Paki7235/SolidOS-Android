@@ -47,6 +47,9 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
 
     <!-- La Libreria app vede le app che si possono aprire -->
@@ -280,6 +283,12 @@
             android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true" android:theme="@style/Tema.SolidOS"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
 
+        <!-- Dov'è: i tuoi dispositivi sulla mappa -->
+        <activity android:name=".Dove" android:exported="true" android:label="Dov'è" android:icon="@drawable/icona_dove"
+            android:taskAffinity="it.solidos.dove" android:theme="@style/Tema.SolidOS">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity>
+
         <!-- Fotocamera -->
         <activity android:name=".Fotocamera" android:exported="true" android:label="Fotocamera" android:icon="@drawable/icona_fotocamera"
             android:taskAffinity="it.solidos.fotocamera" android:theme="@style/Tema.SolidOS" android:configChanges="orientation|screenSize|screenLayout">
@@ -313,8 +322,16 @@
             </intent-filter>
         </service>
 
+        <!-- Dov'è: telefono smarrito, blocco e cancellazione a distanza -->
+        <activity android:name=".Smarrito" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:launchMode="singleTask"
+            android:excludeFromRecents="true" android:taskAffinity="it.solidos.smarrito" android:theme="@style/Tema.SolidOS" />
+        <receiver android:name=".Amministratore" android:exported="true" android:label="Dov'è di SolidOS" android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data android:name="android.app.device_admin" android:resource="@xml/amministratore" />
+            <intent-filter><action android:name="android.app.action.DEVICE_ADMIN_ENABLED" /></intent-filter>
+        </receiver>
+
         <!-- Isola dinamica -->
-        <service android:name=".IsolaServizio" android:exported="false" android:foregroundServiceType="specialUse">
+        <service android:name=".IsolaServizio" android:exported="false" android:foregroundServiceType="specialUse|location">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Isola dinamica sopra le app" />
         </service>
         <service android:name=".AscoltaNotifiche" android:exported="true" android:label="Isola dinamica di SolidOS"
