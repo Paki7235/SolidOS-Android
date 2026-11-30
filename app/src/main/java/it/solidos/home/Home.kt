@@ -208,7 +208,9 @@ fun SchermataHome() {
         SfondoVivo()
         HorizontalPager(pagine, Modifier.fillMaxSize(), userScrollEnabled = true) { q ->
             val p = q - 1
-            Column(Modifier.fillMaxSize()) {
+            // su «Cosa conta» il cielo si scalda dall'alto, dietro anche alla barra di stato (come nel video)
+            Column(Modifier.fillMaxSize().then(if (q == 0) Modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(
+                0f to Color(0x80FFB4C8), 0.12f to Color(0x40C58BFF), 0.3f to Color.Transparent)) else Modifier)) {
                 BarraStato(if (Tema.chiaro) Color(0xFF141414) else Color.White)
                 if (q == 0) Box(Modifier.weight(1f).navigationBarsPadding()) { PaginaCosaConta() }
                 else if (p < pagineApp) {

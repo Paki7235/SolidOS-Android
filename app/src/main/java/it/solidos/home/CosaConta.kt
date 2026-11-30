@@ -180,8 +180,6 @@ fun PaginaCosaConta() {
     val apri = { i: Intent -> runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; Unit }
 
     Box(Modifier.fillMaxSize()) {
-        // in alto il cielo si scalda, come nel video
-        Box(Modifier.fillMaxWidth().height(220.dp).background(Brush.verticalGradient(listOf(Color(0x66FFB4C8), Color(0x33C58BFF), Color.Transparent))))
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Text(if (nome.isNotBlank()) "Ecco le novità, $nome" else "Ecco le novità", style = st.copy(fontSize = 19.sp, fontWeight = FontWeight.Bold), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
             Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
