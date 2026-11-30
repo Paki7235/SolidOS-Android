@@ -72,13 +72,13 @@ import kotlinx.coroutines.launch
  * Le voci di sistema aprono il pannello giusto di Android; Aspetto, Schermata di blocco,
  * Dispositivi e Aggiornamenti sono pagine di SolidOS.
  */
-class Impostazioni : ComponentActivity() {
+class Impostazioni : AttivitaSolidOS() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Tema.carica(this)
         val t = android.graphics.Color.TRANSPARENT
         enableEdgeToEdge(if (Tema.veste != "notte") SystemBarStyle.light(t, t) else SystemBarStyle.dark(t))
-        setContent { SchermataImpostazioni(intent.getStringExtra("pagina") ?: "") }
+        conBarra({ Imp.fondo }, { Imp.testo }) { SchermataImpostazioni(intent.getStringExtra("pagina") ?: "") }
     }
 }
 
@@ -396,7 +396,7 @@ private fun PaginaBlocco() {
             giro++
         }
     })
-    val scorciatoie = listOf("torcia" to "Torcia", "timer" to "Timer", "fotocamera" to "Fotocamera", "telefono" to "Telefono", "nessuna" to "Nessuna")
+    val scorciatoie = listOf("torcia" to "Torcia", "timer" to "Timer", "wallet" to "Paga", "fotocamera" to "Fotocamera", "telefono" to "Telefono", "nessuna" to "Nessuna")
     Scelte("Tasto a sinistra", scorciatoie, pref.bloccoSinistra) { pref.bloccoSinistra = it }
     Scelte("Tasto a destra", scorciatoie, pref.bloccoDestra) { pref.bloccoDestra = it }
     Spacer(Modifier.height(30.dp))

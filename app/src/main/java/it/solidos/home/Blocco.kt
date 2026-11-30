@@ -104,6 +104,7 @@ class BloccoActivity : ComponentActivity() {
     private fun usa(cosa: String) {
         when (cosa) {
             "torcia" -> Torcia.cambia(this)
+            "wallet" -> { entra(); runCatching { startActivity(Intent(this, Wallet::class.java).putExtra("paga", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
             "fotocamera" -> runCatching { startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             "telefono" -> { entra(); runCatching { startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
         }
@@ -236,6 +237,7 @@ private fun Tasto(cosa: String, d: (Float) -> androidx.compose.ui.unit.Dp, tocca
     Box(Modifier.size(d(52f)).background(Color(0x40FFFFFF), CircleShape).clickable { tocca() }, contentAlignment = Alignment.Center) {
         Simbolo(when (cosa) {
             "torcia" -> "M8 2h8v5l-2 4v11h-4V11L8 7z M8 6h8"
+            "wallet" -> "M3 7h18v12H3z M3 11h18 M16 15h2"
             "telefono" -> "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"
             else -> "M4 8h4l2-3h4l2 3h4v11H4z M12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7z"
         }, Color.White, (22 * (d(1f).value)).roundToInt().coerceAtLeast(10), 1.8f)

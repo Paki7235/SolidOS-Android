@@ -70,14 +70,14 @@ private fun adesso() = System.currentTimeMillis() / 1000.0
 private fun colore(s: String) = runCatching { Color(android.graphics.Color.parseColor(s)) }.getOrDefault(Color(0xFF3B82F6))
 private val COLORI = listOf("#3B82F6", "#EF4444", "#22C55E", "#F59E0B", "#A855F7", "#EC4899", "#14B8A6", "#64748B")
 
-abstract class AppAgenda : ComponentActivity() {
+abstract class AppAgenda : AttivitaSolidOS() {
     abstract val contenuto: @Composable () -> Unit
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Tema.carica(this)
         val t = android.graphics.Color.TRANSPARENT
         enableEdgeToEdge(if (Tema.chiaro) SystemBarStyle.light(t, t) else SystemBarStyle.dark(t))
-        setContent { Box(Modifier.fillMaxSize().background(Tema.sfondo)) { contenuto() } }
+        conBarra { contenuto() }
     }
     /** Uscendo dall'app le modifiche partono subito verso il Solid ID. */
     override fun onStop() { super.onStop(); Sincronia.richiedi(this) }

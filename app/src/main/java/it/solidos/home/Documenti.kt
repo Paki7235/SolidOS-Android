@@ -139,7 +139,7 @@ object Raccoglitore {
     }
 }
 
-class Documenti : ComponentActivity() {
+class Documenti : AttivitaSolidOS() {
     private var daAprire by mutableStateOf<Uri?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -148,7 +148,7 @@ class Documenti : ComponentActivity() {
         val t = android.graphics.Color.TRANSPARENT
         enableEdgeToEdge(if (Tema.chiaro) SystemBarStyle.light(t, t) else SystemBarStyle.dark(t))
         daAprire = intent?.data
-        setContent { Box(Modifier.fillMaxSize().background(Tema.sfondo)) { SchermataDocumenti(daAprire) { daAprire = null } } }
+        conBarra { SchermataDocumenti(daAprire) { daAprire = null } }
     }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); intent.data?.let { daAprire = it } }
 }

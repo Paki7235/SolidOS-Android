@@ -227,11 +227,11 @@ fun PaginaCosaConta() {
                                 Image(painterResource(R.drawable.icona_videochiamate), null, Modifier.size(34.dp))
                                 Text("  " + (prossimo?.titolo ?: "Nessuna riunione"), style = st.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                val min = prossimo?.let { ((it.inizio - ora) / 60_000).coerceAtLeast(0) }
-                                Pillola(if (min == null) "—" else if (min < 60) "${min}m" else "${min / 60}h", "M12 7v5l3 2 M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z", Color(0x33FFFFFF))
-                                Pillola("Partecipa", null, Color(0xFF0A84FF))
-                            }
+                            if (prossimo != null) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val min = ((prossimo.inizio - ora) / 60_000).coerceAtLeast(0)
+                                Pillola(if (min < 60) "${min}m" else if (min < 1440) "${min / 60}h" else "${min / 1440}g", "M12 7v5l3 2 M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z", Color(0x33FFFFFF))
+                                if (link != null) Pillola("Partecipa", null, Color(0xFF0A84FF)) else Pillola("Apri", null, Color(0x33FFFFFF))
+                            } else Text("Il calendario è libero", style = st.copy(fontSize = 10.sp, color = grigioChiaro), modifier = Modifier.padding(top = 6.dp))
                         }
                         Etichetta("Videochiamate")
                         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -268,7 +268,7 @@ fun PaginaCosaConta() {
                         Spacer(Modifier.weight(1f))
                         Row(verticalAlignment = Alignment.Bottom) {
                             Column(Modifier.weight(1f)) {
-                                Text(titolo ?: "Niente da riprendere", style = st.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(titolo ?: "Nessun brano", style = st.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(musica?.artista ?: pref.getString("musica_artista", "") ?: "", style = st.copy(fontSize = 10.sp, color = grigioChiaro), maxLines = 1)
                             }
                             Row(Modifier.clip(CircleShape).background(Color(0x40FFFFFF)).clickable {

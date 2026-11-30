@@ -251,7 +251,7 @@ private fun SchermataCentro(chiudi: () -> Unit) {
                     Quadratino("M12 3v12 M8 11a4 4 0 0 0 8 0 M12 19v2 M8 21h8", false, Color.White, "Registratore") {
                         apriApp(ctx, Intent(android.provider.MediaStore.Audio.Media.RECORD_SOUND_ACTION)) }
                     Quadratino("M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h2v2h-2z M18 18h2v2h-2z", false, Color.White, "Codice QR") { apriApp(ctx, Intent(ctx, Fotocamera::class.java).putExtra("qr", true)) }
-                    Quadratino("M13 2L4 14h7l-1 8 9-12h-7z", false, Color.White, livelloBatteria(ctx)) { ctx.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    Quadratino("M3 7h18v12H3z M3 11h18 M16 15h2", false, Color.White, "Paga") { apriApp(ctx, Intent(ctx, Wallet::class.java).putExtra("paga", true)) }
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -317,5 +317,20 @@ private fun livelloBatteria(ctx: Context) = "${ctx.getSystemService(BatteryManag
     }, contentAlignment = Alignment.BottomCenter) {
         Box(Modifier.fillMaxWidth().fillMaxHeight(valore).background(bianco))
         Box(Modifier.padding(bottom = 16.dp)) { Simbolo(d, if (valore > 0.2f) Color(0xFF555555) else bianco, 24, 2f) }
+    }
+}
+
+/**
+ * Le app di SolidOS: la barra di stato di SolidOS in alto (come nella Home) con l'Isola dentro,
+ * al posto di quella di Android.
+ */
+open class AttivitaSolidOS : ComponentActivity() {
+    override fun onResume() { super.onResume(); nascondiBarraSistema(this); StatoIsola.inAlto = true }
+    override fun onPause() { super.onPause(); StatoIsola.inAlto = false }
+    fun conBarra(sfondo: () -> Color = { Tema.sfondo }, testo: () -> Color = { Tema.testo }, contenuto: @Composable () -> Unit) = setContent {
+        Column(Modifier.fillMaxSize().background(sfondo())) {
+            BarraStato(testo())
+            Box(Modifier.weight(1f).fillMaxWidth()) { contenuto() }
+        }
     }
 }

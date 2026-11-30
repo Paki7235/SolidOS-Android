@@ -66,13 +66,17 @@ import org.json.JSONObject
  * serve l'app della banca o un portafoglio approvato dai circuiti. Qui si sceglie quale app
  * paga quando avvicini il telefono al POS; le carte bancarie non si salvano nel Wallet.
  */
-class Wallet : ComponentActivity() {
+class Wallet : AttivitaSolidOS() {
+    /** Aperto dalla scorciatoia «Paga»: la carta grande, pronta per il POS. */
+    var paga = false
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        paga = intent.getBooleanExtra("paga", false)
+        if (paga) luceMassima(true)
         Tema.carica(this)
         val t = android.graphics.Color.TRANSPARENT
         enableEdgeToEdge(if (Tema.chiaro) SystemBarStyle.light(t, t) else SystemBarStyle.dark(t))
-        setContent { SchermataWallet() }
+        conBarra { SchermataWallet() }
     }
 
     /** Mentre si mostra un codice lo schermo va al massimo, così la cassa lo legge subito. */
@@ -143,26 +147,8 @@ fun SchermataWallet() {
                     modifier = Modifier.align(Alignment.CenterHorizontally).clickable { tessere = tessere - a; archivio.salva(tessere); aperta = null; (ctx as? Wallet)?.luceMassima(false) }.padding(12.dp))
             }
             else -> {
-                // Pagamenti contactless
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Tema.superficie).padding(18.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Simbolo("M7 7a7 7 0 0 1 0 10 M11 5a10 10 0 0 1 0 14 M15 3a13 13 0 0 1 0 18", Tema.testo, 22, 1.8f)
-                        Spacer(Modifier.size(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("Pagamenti contactless", style = st.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold))
-                            Text(when { nfc == null -> "Questo telefono non ha l'NFC"; nfc.isEnabled -> "NFC attivo: avvicina il telefono al POS"; else -> "NFC spento" },
-                                style = st.copy(fontSize = 13.sp, color = Tema.testo2))
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Text("Per pagare con le carte serve l'app della tua banca o un portafoglio approvato dai circuiti (Visa, Mastercard): scegli qui quale app paga quando avvicini il telefono.",
-                        style = st.copy(fontSize = 13.sp, color = Tema.testo2))
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (nfc != null && !nfc.isEnabled) Bottoncino("Attiva l'NFC") { apriAndroid(ctx, Settings.ACTION_NFC_SETTINGS) }
-                        if (nfc != null) Bottoncino("App per pagare") { apriAndroid(ctx, Settings.ACTION_NFC_PAYMENT_SETTINGS) }
-                    }
-                }
+                // Pagamenti contactless: la carta dell'app che paga (banca o Google Wallet)
+                CartaPagamento(nfc, (ctx as? Wallet)?.paga == true)
                 Spacer(Modifier.height(22.dp))
                 if (tessere.isEmpty()) {
                     Text("Aggiungi le tue tessere fedeltà, abbonamenti e biglietti con il +: alla cassa mostri il codice dal telefono.",
@@ -267,4 +253,81 @@ private fun NuovaTessera(salva: (Tessera) -> Unit) {
             Text("Aggiungi al Wallet", style = st.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White))
         }
     }
+}
+
+
+/**
+ * Chi paga davvero quando avvicini il telefono al POS: l'app scelta in Android per i pagamenti
+ * contactless (l'app della banca o Google Wallet, approvate dai circuiti). Il Wallet di SolidOS
+ * la mostra come una carta, dice se è tutto pronto e la apre con un tocco.
+ */
+object Pagamento {
+    const val GOOGLE_WALLET = "com.google.android.apps.walletnfcrel"
+    class App(val pacchetto: String, val nome: String, val icona: android.graphics.drawable.Drawable?)
+
+    /** Le app installate che sanno pagare con l'NFC. */
+    fun disponibili(ctx: Context): List<App> = runCatching {
+        val pm = ctx.packageManager
+        pm.queryIntentServices(Intent("android.nfc.cardemulation.action.HOST_APDU_SERVICE"), android.content.pm.PackageManager.GET_META_DATA)
+            .map { it.serviceInfo.packageName }.distinct().filter { it != ctx.packageName }
+            .map { p -> val ai = pm.getApplicationInfo(p, 0); App(p, pm.getApplicationLabel(ai).toString(), pm.getApplicationIcon(ai)) }
+    }.getOrDefault(emptyList())
+
+    /** L'app che paga adesso (quella predefinita di Android). */
+    fun predefinita(ctx: Context): App? {
+        val pm = ctx.packageManager
+        val comp = runCatching { Settings.Secure.getString(ctx.contentResolver, "nfc_payment_default_component") }.getOrNull()
+            ?.let { android.content.ComponentName.unflattenFromString(it) }
+        var p = comp?.packageName ?: disponibili(ctx).singleOrNull()?.pacchetto ?: return null
+        // i pagamenti di Google Wallet passano da Google Play services: si mostra (e si apre) Google Wallet
+        if (p == "com.google.android.gms") p = if (runCatching { pm.getApplicationInfo(GOOGLE_WALLET, 0) }.isSuccess) GOOGLE_WALLET else return App(p, "Google Wallet", null)
+        return runCatching { val ai = pm.getApplicationInfo(p, 0); App(p, pm.getApplicationLabel(ai).toString(), pm.getApplicationIcon(ai)) }.getOrNull()
+    }
+}
+
+@Composable
+private fun CartaPagamento(nfc: NfcAdapter?, paga: Boolean) {
+    val ctx = LocalContext.current
+    var giro by remember { mutableStateOf(0) }
+    // si aggiorna tornando dalle impostazioni
+    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1500); giro++ } }
+    val app = remember(giro) { if (nfc == null) null else Pagamento.predefinita(ctx) }
+    val tutte = remember(giro) { Pagamento.disponibili(ctx) }
+    val acceso = nfc?.isEnabled == true
+    val pronto = acceso && app != null
+    val stato = when {
+        nfc == null -> "Questo telefono non ha l'NFC: non può pagare al POS"
+        !acceso -> "L'NFC è spento: accendilo per pagare"
+        app == null && tutte.isEmpty() -> "Serve l'app della tua banca o Google Wallet"
+        app == null -> "Scegli quale app paga"
+        else -> "Pronto: avvicina il telefono al POS"
+    }
+    // la carta, come quelle del portafoglio
+    Box(Modifier.fillMaxWidth().aspectRatio(1.586f).clip(RoundedCornerShape(20.dp))
+        .background(Brush.linearGradient(if (pronto) listOf(Color(0xFF1C1C1E), Color(0xFF3A3A3C)) else listOf(Color(0xFF4A4A4E), Color(0xFF2C2C2E))))
+        .clickable { app?.let { a -> ctx.packageManager.getLaunchIntentForPackage(a.pacchetto)?.let { ctx.startActivity(it) } } }.padding(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val ic = remember(app?.pacchetto) { app?.icona?.let { d -> android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); d.setBounds(0, 0, 96, 96); d.draw(c) }.asImageBitmap() } }
+            if (ic != null) Image(ic, null, Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)))
+            Text(if (app != null) "  ${app.nome}" else "  Carta di pagamento", style = st.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White))
+        }
+        Box(Modifier.align(Alignment.TopEnd)) { Simbolo("M7 7a7 7 0 0 1 0 10 M11 5a10 10 0 0 1 0 14 M15 3a13 13 0 0 1 0 18", Color.White, 28, 2f) }
+        Column(Modifier.align(Alignment.BottomStart)) {
+            if (pronto && paga) Text("Avvicina il telefono al POS", style = st.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White))
+            Text(stato, style = st.copy(fontSize = 13.sp, color = if (pronto) Color(0xFF30D158) else Color(0xFFFFD60A)))
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (nfc != null && !acceso) Bottoncino("Accendi l'NFC") { apriAndroid(ctx, Settings.ACTION_NFC_SETTINGS) }
+        if (app != null) Bottoncino("Apri ${app.nome}") {
+            (ctx.packageManager.getLaunchIntentForPackage(app.pacchetto) ?: ctx.packageManager.getLaunchIntentForPackage(Pagamento.GOOGLE_WALLET))?.let { ctx.startActivity(it) }
+                ?: runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + Pagamento.GOOGLE_WALLET))) } }
+        if (nfc != null && tutte.isNotEmpty()) Bottoncino(if (app == null) "Scegli l'app" else "Cambia app") { apriAndroid(ctx, Settings.ACTION_NFC_PAYMENT_SETTINGS) }
+        if (nfc != null && tutte.isEmpty()) Bottoncino("Installa Google Wallet") {
+            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=com.google.android.apps.walletnfcrel"))) }
+                .onFailure { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.apps.walletnfcrel"))) } } }
+    }
+    Text("Quando avvicini il telefono al POS paga l'app scelta qui, anche senza aprirla (basta lo schermo acceso e il telefono sbloccato). Le carte restano nell'app della banca: SolidOS non le vede e non le salva.",
+        style = st.copy(fontSize = 12.sp, color = Tema.testo2), modifier = Modifier.padding(top = 10.dp))
 }

@@ -83,7 +83,7 @@ import java.util.Locale
  * filtro Importanti / Senza risposta / Recenti / Amici; le conversazioni a bolle.
  * Per ricevere e mandare gli SMS SolidOS deve essere l'app predefinita per i messaggi.
  */
-class Messaggi : ComponentActivity() {
+class Messaggi : AttivitaSolidOS() {
     private var numero by mutableStateOf<String?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -92,7 +92,7 @@ class Messaggi : ComponentActivity() {
         numero = intent?.data?.schemeSpecificPart?.substringBefore('?')
         val permessi = arrayOf(Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS, Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_CONTACTS)
         if (permessi.any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) requestPermissions(permessi, 3)
-        setContent { SchermataMessaggi(numero) { numero = it } }
+        conBarra({ Color.Black }, { Color.White }) { SchermataMessaggi(numero) { numero = it } }
     }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); intent.data?.schemeSpecificPart?.let { numero = it.substringBefore('?') } }
     override fun onRequestPermissionsResult(r: Int, p: Array<String>, g: IntArray) { super.onRequestPermissionsResult(r, p, g); recreate() }
