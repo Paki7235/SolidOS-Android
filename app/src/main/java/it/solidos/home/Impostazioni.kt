@@ -180,7 +180,7 @@ fun SchermataImpostazioni(iniziale: String) {
         if (pagina != "") {
             Text("‹ Impostazioni", style = testo.copy(fontSize = 16.sp, color = Imp.testo2), modifier = Modifier.clickable { pagina = "" }.padding(vertical = 6.dp))
         }
-        Text(sezione?.nome ?: when (pagina) { "aspetto" -> "Veste e sfondo"; "blocco" -> "Schermata di blocco"; "isola" -> "Isola dinamica"; "dispositivi" -> "Solid ID"; "livello" -> "Livello"; else -> "Impostazioni" },
+        Text(sezione?.nome ?: when (pagina) { "aspetto" -> "Veste e sfondo"; "blocco" -> "Schermata di blocco"; "isola" -> "Isola dinamica"; "rapporto" -> "Rapporto"; "dispositivi" -> "Solid ID"; "livello" -> "Livello"; else -> "Impostazioni" },
             style = testo.copy(fontSize = 36.sp, fontWeight = FontWeight.Medium, letterSpacing = (-1).sp))
         Spacer(Modifier.height(18.dp))
         when {
@@ -194,6 +194,19 @@ fun SchermataImpostazioni(iniziale: String) {
             pagina == "aspetto" -> PaginaAspetto()
             pagina == "blocco" -> PaginaBlocco()
             pagina == "isola" -> PaginaIsola()
+            pagina == "rapporto" -> {
+                var giro by remember { mutableIntStateOf(0) }
+                val t = remember(giro) { Rapporto.testo(ctx) }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Se qualcosa non funziona, tocca «Copia il rapporto» e incollalo nel messaggio per l'assistenza: dice cosa manca su questo telefono e gli ultimi errori.",
+                        style = testo.copy(fontSize = 13.sp, color = Imp.testo2))
+                    Text(t, style = testo.copy(fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                        modifier = Modifier.fillMaxWidth().background(Imp.scheda, RoundedCornerShape(14.dp)).padding(14.dp))
+                    Text("Copia il rapporto", style = testo.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Imp.lime),
+                        modifier = Modifier.fillMaxWidth().background(Imp.nero, RoundedCornerShape(25.dp)).clickable { Rapporto.copia(ctx) }.padding(14.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Text("Cancella gli errori", style = testo.copy(fontSize = 14.sp, color = Tema.rosso), modifier = Modifier.clickable { Rapporto.svuota(ctx); giro++ }.padding(8.dp))
+                }
+            }
             pagina == "dispositivi" -> PaginaDispositivi()
             pagina == "livello" -> {
                 Gruppo(listOf("Base" to "Le impostazioni essenziali", "Avanzato" to "Più controlli e personalizzazioni", "Esperto" to "Opzioni tecniche e diagnostica").mapIndexed { n, (t, _) ->

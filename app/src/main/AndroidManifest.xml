@@ -65,6 +65,7 @@
     </queries>
 
     <application
+        android:name=".AppSolidOS"
         android:label="SolidOS"
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/Tema.SolidOS"

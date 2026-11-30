@@ -136,6 +136,7 @@ object Catalogo {
             "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14 M12 17h.01", listOf(
                 Opzione("Informazioni e diagnostica", "Stato del sistema, hardware e software", INFO),
                 Opzione("Riepilogo di SolidOS", "Cosa fa SolidOS e come aggiornarlo", "solidos:aggiornamenti"),
+                Opzione("Rapporto per l'assistenza", "Cosa manca e gli ultimi errori, da copiare e mandare", "solidos:rapporto", parole = "errori problemi bug rapporto diagnostica"),
             )),
     )
 
